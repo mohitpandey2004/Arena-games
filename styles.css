@@ -38,3 +38,16 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .modal{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9}
 .box{background:#14161f;border:1px solid #ff7a1a;border-radius:16px;padding:16px;min-width:260px;text-align:center}
 .box .seg button{font-size:34px;padding:6px}
+.inp{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #333;background:#171925;color:#fff;font:inherit;font-size:15px;outline:none}
+.inp:focus{border-color:#ff7a1a}
+.inp.code{text-align:center;letter-spacing:6px;font-weight:800;font-size:18px}
+.primary.sm{padding:11px;font-size:15px;max-width:none}
+.primary:disabled{opacity:.6}
+.joinrow{display:flex;gap:8px}.joinrow .inp{flex:1}.joinrow .primary{width:90px}
+.or{text-align:center;font-size:12px;color:#99a;margin:2px 0}
+.bigcode{font-size:44px;font-weight:900;letter-spacing:10px;color:#ff7a1a;margin:6px 0 12px;text-shadow:0 0 18px rgba(255,106,0,.6)}
+.box .primary,.box .ghost{width:100%;margin-top:8px}
+.box .sub{margin:10px 0 0;color:#99a;font-size:13px}
+.roomtag{position:absolute;top:max(104px,calc(env(safe-area-inset-top) + 92px));right:12px;font-size:12px;color:#99a;background:rgba(20,22,32,.8);padding:4px 10px;border-radius:10px;z-index:5}
+.toast{left:50%;transform:translateX(-50%);z-index:20;white-space:nowrap;position:absolute}
+.toast{top:90px;background:#ff6a00;padding:10px 16px;border-radius:10px;font-size:14px}

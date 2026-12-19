@@ -4,18 +4,31 @@ import Scene from './Scene';
 import { FIRE_ARENA_URL } from './config';
 import { PieceData, PColor, applyMove, findKing, piecesFromChess } from './game';
 import { setSound, sfx } from './sound';
+import {
+  Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, saveName, saveRoom, savedRoom, sendMove, supabase,
+} from './online';
 
 type Level = 'easy' | 'medium' | 'hard';
 type Screen = 'menu' | 'game';
+type Mode = 'cpu' | 'online';
 const SYM: Record<string, string> = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('menu');
+  const [mode, setMode] = useState<Mode>('cpu');
   const [level, setLevel] = useState<Level>('medium');
   const [colorPick, setColorPick] = useState<'w' | 'b' | 'r'>('w');
   const [quality, setQuality] = useState<'high' | 'medium' | 'low'>('medium');
   const [sound, setSoundState] = useState(true);
-  const [soon, setSoon] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // friend panel
+  const [friendOpen, setFriendOpen] = useState(() => !!new URLSearchParams(location.search).get('room'));
+  const [name, setName] = useState(getName());
+  const [joinCode, setJoinCode] = useState((new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5));
+  const [busy, setBusy] = useState(false);
+  const [room, setRoom] = useState<Room | null>(null);
+  const [roomCode, setRoomCode] = useState<string | null>(null);
 
   const [me, setMe] = useState<PColor>('w');
   const chess = useRef(new Chess());
@@ -33,6 +46,8 @@ export default function App() {
   const worker = useRef<Worker | null>(null);
   const reqId = useRef(0);
 
+  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+
   useEffect(() => { setSound(sound); }, [sound]);
   useEffect(() => {
     const w = new Worker(new URL('./ai.worker.ts', import.meta.url), { type: 'module' });
@@ -41,7 +56,9 @@ export default function App() {
   }, []);
 
   const turn = chess.current.turn() as PColor;
-  const over = chess.current.isGameOver() || resigned;
+  const online = mode === 'online';
+  const over = chess.current.isGameOver() || resigned || (online && room?.status === 'finished');
+  const waiting = online && room?.status === 'waiting';
 
   const ask = useCallback((lvl: Level | 'hint') => new Promise<{ from: string; to: string; promotion?: string } | null>((res) => {
     const id = ++reqId.current;
@@ -68,9 +85,101 @@ export default function App() {
     else sfx.move();
   }, [me]);
 
+  const rebuild = useCallback((list: RMove[]) => {
+    const c = new Chess();
+    let ps = piecesFromChess(c);
+    const caps = { w: [] as string[], b: [] as string[] };
+    const hist: string[] = [];
+    let last: { from: string; to: string } | null = null;
+    for (const mv of list) {
+      const m = c.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined });
+      if (!m) break;
+      ps = applyMove(ps, m); hist.push(m.san);
+      if (m.captured) caps[m.color].push(m.captured);
+      last = { from: m.from, to: m.to };
+    }
+    chess.current = c;
+    setPieces(ps); setHistory(hist); setCaptured(caps); setLastMove(last);
+    setHint(null); setSelected(null); setPromo(null); setFen(c.fen());
+  }, []);
+
+  // ---- online sync ----
+  const syncRoom = useCallback((r: Room) => {
+    setRoom(r);
+    const c = chess.current;
+    const have = c.history().length;
+    const list = r.moves || [];
+    if (list.length <= have) return;
+    for (let i = have; i < list.length; i++) {
+      const mv = list[i];
+      const m = c.move({ from: mv.from, to: mv.to, promotion: mv.promotion || undefined });
+      if (!m) { rebuild(list); return; }
+      play(m);
+    }
+  }, [play, rebuild]);
+  const syncRef = useRef(syncRoom);
+  syncRef.current = syncRoom;
+
+  useEffect(() => {
+    if (!online || !roomCode) return;
+    let alive = true;
+    const pull = async () => { const r = await fetchRoom(roomCode); if (alive && r) syncRef.current(r); };
+    const ch = supabase
+      .channel('room-' + roomCode)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${roomCode}` },
+        (p) => { if (alive && p.new && (p.new as Room).code) syncRef.current(p.new as Room); })
+      .subscribe();
+    const iv = setInterval(pull, 2500); // safety net if realtime drops
+    return () => { alive = false; clearInterval(iv); supabase.removeChannel(ch); };
+  }, [online, roomCode]);
+
+  const enterRoom = async (code: string, color: PColor) => {
+    const r = await fetchRoom(code);
+    if (!r) throw new Error('Room not found');
+    setMode('online'); setMe(color); setRoomCode(code); saveRoom(code);
+    setResigned(false); setThinking(false);
+    rebuild(r.moves || []);
+    setRoom(r);
+    setScreen('game');
+    sfx.select();
+  };
+
+  const doCreate = async () => {
+    const n = name.trim() || 'Player'; saveName(n); setBusy(true);
+    try { const r = await createRoom(n, colorPick); await enterRoom(r.code, r.color); }
+    catch (e: any) { flash(e.message || 'Could not create room'); }
+    setBusy(false);
+  };
+  const doJoin = async () => {
+    const n = name.trim() || 'Player'; saveName(n);
+    if (joinCode.trim().length < 4) { flash('Enter the room code'); return; }
+    setBusy(true);
+    try { const r = await joinRoom(joinCode.trim(), n); await enterRoom(r.code, r.color); }
+    catch (e: any) { flash(e.message || 'Could not join'); }
+    setBusy(false);
+  };
+
+  // resume after refresh
+  useEffect(() => {
+    const code = savedRoom();
+    if (!code || new URLSearchParams(location.search).get('room')) return;
+    (async () => {
+      try {
+        const r = await joinRoom(code, getName() || 'Player');
+        const rm = await fetchRoom(code);
+        if (rm && rm.status !== 'finished') await enterRoom(r.code, r.color); else saveRoom(null);
+      } catch { saveRoom(null); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const leaveRoom = () => {
+    saveRoom(null); setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu');
+  };
+
   // computer turn
   useEffect(() => {
-    if (screen !== 'game' || over || turn === me) return;
+    if (mode !== 'cpu' || screen !== 'game' || over || turn === me) return;
     let cancelled = false;
     setThinking(true);
     const t0 = Date.now();
@@ -83,11 +192,12 @@ export default function App() {
       if (m) play(m);
     });
     return () => { cancelled = true; };
-  }, [fen, screen, over, turn, me, level, ask, play]);
+  }, [fen, mode, screen, over, turn, me, level, ask, play]);
 
   const startGame = () => {
     const c = colorPick === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : colorPick;
     chess.current = new Chess();
+    setMode('cpu'); setRoom(null); setRoomCode(null); saveRoom(null);
     setMe(c);
     setPieces(piecesFromChess(chess.current));
     setFen(chess.current.fen());
@@ -103,14 +213,31 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, fen, over]);
 
+  const afterMyMove = async (m: Move) => {
+    play(m);
+    if (!online || !roomCode) return;
+    try {
+      await sendMove(roomCode, { from: m.from, to: m.to, promotion: m.promotion, san: m.san }, chess.current.fen());
+      const c = chess.current;
+      if (c.isCheckmate()) await finishGame(roomCode, m.color === 'w' ? 'white' : 'black', 'checkmate');
+      else if (c.isDraw() || c.isStalemate()) await finishGame(roomCode, 'draw', 'draw');
+    } catch (e: any) {
+      flash('Move failed, resyncing…');
+      const r = await fetchRoom(roomCode);
+      if (r) { rebuild(r.moves || []); setRoom(r); }
+    }
+  };
+
+  const canMove = !over && !thinking && !waiting && turn === me && !promo && (!online || room?.status === 'playing');
+
   const onSquare = (sq: string) => {
-    if (over || thinking || turn !== me || promo) return;
+    if (!canMove) return;
     const c = chess.current;
     if (selected && legal.some((l) => l.to === sq)) {
       const mv = c.moves({ square: selected as any, verbose: true }).find((m) => m.to === sq)!;
       if (mv.promotion) { setPromo({ from: selected, to: sq }); return; }
       const m = c.move({ from: selected, to: sq });
-      if (m) play(m);
+      if (m) afterMyMove(m);
       return;
     }
     const p = c.get(sq as any);
@@ -122,30 +249,56 @@ export default function App() {
     if (!promo) return;
     const m = chess.current.move({ from: promo.from, to: promo.to, promotion: t });
     setPromo(null);
-    if (m) play(m);
+    if (m) afterMyMove(m);
   };
 
   const getHint = async () => {
-    if (over || thinking || turn !== me) return;
+    if (online || over || thinking || turn !== me) return;
     const mv = await ask('hint');
     if (mv) setHint({ from: mv.from, to: mv.to });
   };
 
+  const resign = async () => {
+    if (over) return;
+    if (online && roomCode) { await finishGame(roomCode, me === 'w' ? 'black' : 'white', 'resign'); const r = await fetchRoom(roomCode); if (r) setRoom(r); }
+    else setResigned(true);
+  };
+
+  const oppName = online ? ((me === 'w' ? room?.black_name : room?.white_name) || 'Friend') : 'Computer';
+
   const status = (() => {
     const c = chess.current;
+    if (waiting) return 'Waiting for friend…';
     if (resigned) return 'You resigned. Computer wins.';
-    if (c.isCheckmate()) return (c.turn() === me ? 'Checkmate — Computer wins' : 'Checkmate — You win! 🎉');
+    if (online && room?.status === 'finished' && !c.isGameOver()) {
+      if (room.end_reason === 'resign') return room.winner === (me === 'w' ? 'white' : 'black') ? `${oppName} resigned — You win! 🎉` : 'You resigned';
+      return room.winner === 'draw' ? 'Draw' : room.winner === (me === 'w' ? 'white' : 'black') ? 'You win! 🎉' : `${oppName} wins`;
+    }
+    if (c.isCheckmate()) return (c.turn() === me ? `Checkmate — ${oppName} wins` : 'Checkmate — You win! 🎉');
     if (c.isStalemate()) return 'Stalemate — Draw';
     if (c.isDraw()) return 'Draw';
     if (thinking) return 'Computer is thinking…';
     if (c.inCheck()) return c.turn() === me ? 'Check! Save your king' : 'Check!';
-    return c.turn() === me ? 'Your turn' : "Computer's turn";
+    return c.turn() === me ? 'Your turn' : `${oppName}'s turn`;
   })();
 
   const checkSquare = !over || chess.current.isCheckmate() ? (chess.current.inCheck() ? findKing(chess.current, chess.current.turn() as PColor) : null) : null;
 
   const movesRef = useRef<HTMLDivElement>(null);
   useEffect(() => { movesRef.current?.scrollTo({ left: 99999 }); }, [history]);
+
+  const share = async () => {
+    if (!roomCode) return;
+    const url = `${location.origin}/?room=${roomCode}`;
+    const text = `Play chess with me on Arena Games! Room code: ${roomCode}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Arena Games', text, url });
+      else { await navigator.clipboard.writeText(`${text}\n${url}`); flash('Link copied!'); }
+    } catch { /* cancelled */ }
+  };
+  const copyCode = async () => {
+    try { await navigator.clipboard.writeText(roomCode || ''); flash('Code copied!'); } catch { /* ignore */ }
+  };
 
   const Scn = (
     <Scene
@@ -163,24 +316,38 @@ export default function App() {
           <h1>ARENA <span>GAMES</span></h1>
           <p className="sub">Play 3D games with friends & computer</p>
           <div className="cards">
-            <div className="card active"><b>♞ Chess 3D</b><small>Vs Computer</small></div>
-            <div className="card dim" onClick={() => setSoon('Ludo 3D is coming soon!')}><b>🎲 Ludo 3D</b><small>Coming soon</small></div>
+            <div className="card active"><b>♞ Chess 3D</b><small>Computer or Friend</small></div>
+            <div className="card dim" onClick={() => flash('Ludo 3D is coming soon!')}><b>🎲 Ludo 3D</b><small>Coming soon</small></div>
           </div>
           <div className="panel">
-            <label>Difficulty</label>
-            <div className="seg">{(['easy', 'medium', 'hard'] as Level[]).map((l) => (
-              <button key={l} className={level === l ? 'on' : ''} onClick={() => setLevel(l)}>{l[0].toUpperCase() + l.slice(1)}</button>))}</div>
             <label>Play as</label>
             <div className="seg">{([['w', 'White'], ['b', 'Black'], ['r', 'Random']] as const).map(([k, t]) => (
               <button key={k} className={colorPick === k ? 'on' : ''} onClick={() => setColorPick(k)}>{t}</button>))}</div>
+            {!friendOpen && (<>
+              <label>Computer difficulty</label>
+              <div className="seg">{(['easy', 'medium', 'hard'] as Level[]).map((l) => (
+                <button key={l} className={level === l ? 'on' : ''} onClick={() => setLevel(l)}>{l[0].toUpperCase() + l.slice(1)}</button>))}</div>
+            </>)}
+            {friendOpen && (<>
+              <label>Your name</label>
+              <input className="inp" value={name} maxLength={20} placeholder="Enter your name" onChange={(e) => setName(e.target.value)} />
+              <button className="primary sm" disabled={busy} onClick={doCreate}>{busy ? '…' : '➕ Create room'}</button>
+              <div className="or">or join a friend</div>
+              <div className="joinrow">
+                <input className="inp code" value={joinCode} maxLength={5} placeholder="CODE"
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+                <button className="primary sm" disabled={busy} onClick={doJoin}>Join</button>
+              </div>
+            </>)}
           </div>
-          <button className="primary" onClick={startGame}>▶ Play vs Computer</button>
-          <button className="ghost" onClick={() => setSoon('Play with a friend (room code) is coming soon!')}>👥 Play with Friend — soon</button>
+          {!friendOpen && <button className="primary" onClick={startGame}>▶ Play vs Computer</button>}
+          <button className="ghost" onClick={() => setFriendOpen(!friendOpen)}>{friendOpen ? '← Back to Computer' : '👥 Play with Friend (room code)'}</button>
           <div className="row">
-            <button className="mini" onClick={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}>Graphics: {quality === 'high' ? 'High' : quality === 'medium' ? 'Medium' : 'Low'}</button>
+            <button className="mini" onClick={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}>
+              Graphics: {quality === 'high' ? 'High' : quality === 'medium' ? 'Medium' : 'Low'}</button>
             <button className="mini" onClick={() => setSoundState(!sound)}>Sound: {sound ? 'On' : 'Off'}</button>
           </div>
-          {soon && <div className="toast" onClick={() => setSoon(null)}>{soon}</div>}
+          {toast && <div className="toast">{toast}</div>}
         </div>
       </div>
     );
@@ -190,10 +357,11 @@ export default function App() {
     <div className="app">
       {Scn}
       <div className="top">
-        <button className="mini" onClick={() => setScreen('menu')}>☰ Menu</button>
+        <button className="mini" onClick={online ? leaveRoom : () => setScreen('menu')}>☰ Menu</button>
         <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
       </div>
       <div className={'status' + (over ? ' end' : '')}>{status}</div>
+      {online && roomCode && !waiting && <div className="roomtag">Room {roomCode}</div>}
       <div className="caps">
         <div>{captured[me === 'w' ? 'b' : 'w'].map((t, i) => <span key={i}>{SYM[t]}</span>)}</div>
         <div className="dark">{captured[me].map((t, i) => <span key={i}>{SYM[t]}</span>)}</div>
@@ -201,16 +369,26 @@ export default function App() {
       <div className="bottom">
         <div className="moves" ref={movesRef}>{history.map((s, i) => <span key={i}>{i % 2 === 0 ? `${i / 2 + 1}. ` : ''}{s}</span>)}</div>
         <div className="btns">
-          <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>
-          <button onClick={() => !over && setResigned(true)} disabled={over}>🏳 Resign</button>
-          <button className="hot" onClick={startGame}>New</button>
+          {!online && <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>}
+          <button onClick={resign} disabled={over || waiting}>🏳 Resign</button>
+          {online ? <button className="hot" onClick={leaveRoom}>Leave</button> : <button className="hot" onClick={startGame}>New</button>}
         </div>
       </div>
+      {waiting && roomCode && (
+        <div className="modal"><div className="box">
+          <p>Share this code with your friend</p>
+          <div className="bigcode">{roomCode}</div>
+          <button className="primary sm" onClick={share}>📤 Share link</button>
+          <button className="ghost" onClick={copyCode}>Copy code</button>
+          <p className="sub">Waiting for friend to join…</p>
+        </div></div>
+      )}
       {promo && (
         <div className="modal"><div className="box"><p>Promote to</p>
           <div className="seg">{(['q', 'r', 'b', 'n'] as const).map((t) => <button key={t} onClick={() => choosePromo(t)}>{SYM[t]}</button>)}</div>
         </div></div>
       )}
+      {toast && <div className="toast" style={{ top: 120 }}>{toast}</div>}
     </div>
   );
 }
