@@ -4,19 +4,37 @@ import { FIRE_ARENA_URL } from './config';
 import { COLORS, HEX, LState, applyMove, botPick, initState, legalMoves, mustPass, passTurn } from './ludoEngine';
 import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
 import { sfx } from './sound';
+import { useComms } from './comms';
 
-interface Props { quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; initialCode?: string }
+interface Props {
+  quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; initialCode?: string;
+  sound: boolean; onSound: () => void;
+}
 
-export default function Ludo({ quality, onQuality, onBack, initialCode }: Props) {
+const EMOJIS = ['😂', '🔥', '👏', '😎', '😡', '😭', '🤯', '❤️'];
+const QUICK = ['Good luck! 🍀', 'Nice move 👏', 'Hurry up ⏳', 'Oops 😅', 'GG 🤝'];
+const darker = (h: string) => {
+  const n = parseInt(h.slice(1), 16);
+  const ch = (v: number) => Math.round(v * 0.6).toString(16).padStart(2, '0');
+  return '#' + ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
+};
+
+export default function Ludo({ quality, onQuality, onBack, initialCode, sound, onSound }: Props) {
   const [screen, setScreen] = useState<'menu' | 'game'>('menu');
   const [mode, setMode] = useState<'cpu' | 'online'>('cpu');
+  const [tab, setTab] = useState<'cpu' | 'friends'>(initialCode ? 'friends' : 'cpu');
   const [players, setPlayers] = useState(2);
   const [colourPick, setColourPick] = useState(0);
-  const [friendOpen, setFriendOpen] = useState(!!initialCode);
   const [name, setName] = useState(getName());
   const [joinCode, setJoinCode] = useState((initialCode || '').toUpperCase());
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [chatText, setChatText] = useState('');
+  const [rollStyle, setRollStyle] = useState<'roll' | 'stable'>(() => { try { return localStorage.getItem('ag_dice') === 'stable' ? 'stable' : 'roll'; } catch { return 'roll'; } });
+  const rollRef = useRef(rollStyle); rollRef.current = rollStyle;
 
   const [me, setMe] = useState(0);
   const [st, setSt] = useState<LState>(() => initState([0, 2]));
@@ -26,19 +44,32 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
   const [room, setRoom] = useState<Room | null>(null);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const sent = useRef(-1);
+  const meRef = useRef(me); meRef.current = me;
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+  const setDice = (s: 'roll' | 'stable') => { setRollStyle(s); try { localStorage.setItem('ag_dice', s); } catch { /* ignore */ } };
 
   const adopt = (n: LState) => {
     const p = stRef.current;
     if (n.seq <= p.seq) return;
-    if (n.dice !== null && p.dice === null) { setNonce((x) => x + 1); setShown(n.dice); sfx.select(); }
-    else {
-      let cap = false, moved = false;
-      n.pos.forEach((a, c) => a.forEach((r, i) => { if (r !== p.pos[c][i]) { moved = true; if (r === -1) cap = true; } }));
-      if (cap) sfx.capture(); else if (moved) sfx.move();
+    if (n.dice !== null && p.dice === null) {
+      setNonce((x) => x + 1); setShown(n.dice);
+      if (n.dice === 6) setTimeout(sfx.six, rollRef.current === 'roll' ? 950 : 200);
+    } else {
+      const c = p.turn;
+      let steps = 1, killed = false, home = false, out = false;
+      n.pos.forEach((a, ci) => a.forEach((r, i) => {
+        const o = p.pos[ci][i];
+        if (r === o) return;
+        if (ci === c) { steps = o === -1 ? 1 : r - o; if (r === 56) home = true; if (o === -1) out = true; }
+        else if (r === -1) killed = true;
+      }));
+      const d = Math.max(0, steps) * 170;
+      if (killed) setTimeout(sfx.kill, d);
+      if (home) setTimeout(sfx.home, d + 120);
+      else if (out && !killed) setTimeout(sfx.out, 80);
     }
-    if (n.winner !== null) (n.winner === me ? sfx.win : sfx.lose)();
+    if (n.winner !== null) setTimeout(() => (n.winner === meRef.current ? sfx.win : sfx.lose)(), 700);
     stRef.current = n; setSt(n);
   };
   const reset = (n: LState) => { stRef.current = n; setSt(n); };
@@ -50,6 +81,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
   const pass = st.dice !== null && mustPass(st);
   const moves = useMemo(() => (myTurn && st.dice !== null && !pass ? legalMoves(st, st.dice) : []), [myTurn, st, pass]);
   const canRoll = myTurn && st.dice === null;
+  const myName = (room?.names?.[String(me)] || name || 'Player');
+  const comms = useComms(online ? roomCode : null, me, myName, chatOpen);
 
   // ---- actions ----
   const rollLocal = () => {
@@ -64,7 +97,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     sent.current = cur.seq;
     adopt(info.state);
     try { await ludoCommit(roomCode!, info.state); }
-    catch (e: any) { flash('Move failed, resyncing…'); resync(); }
+    catch { flash('Move failed, resyncing…'); resync(); }
   };
   const doPass = async () => {
     const cur = stRef.current;
@@ -83,10 +116,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
   const tapRoll = async () => {
     if (!canRoll) return;
     if (!online) { rollLocal(); return; }
-    try {
-      const s = await ludoRoll(roomCode!);
-      adopt(s as LState);
-    } catch (e: any) { flash(e.message || 'Roll failed'); resync(); }
+    try { const s = await ludoRoll(roomCode!); adopt(s as LState); }
+    catch (e: any) { flash(e.message || 'Roll failed'); resync(); }
   };
 
   // ---- drivers ----
@@ -94,17 +125,18 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     if (screen !== 'game' || waiting || st.winner !== null) return;
     let t: ReturnType<typeof setTimeout> | undefined;
     const isMine = st.turn === me;
+    const wait = rollStyle === 'roll' ? 1 : 0.6; // give the dice time to land
     if (!online) {
       if (st.dice === null) { if (!isMine) t = setTimeout(rollLocal, 700); }
-      else if (pass) t = setTimeout(doPass, 1000);
+      else if (pass) t = setTimeout(doPass, 1000 + 900 * wait);
       else {
         const m = legalMoves(st, st.dice);
-        if (!isMine) t = setTimeout(() => doMove(botPick(stRef.current, legalMoves(stRef.current, stRef.current.dice as number))), 900);
-        else if (m.length === 1) t = setTimeout(() => doMove(m[0]), 650);
+        if (!isMine) t = setTimeout(() => doMove(botPick(stRef.current, legalMoves(stRef.current, stRef.current.dice as number))), 900 + 700 * wait);
+        else if (m.length === 1) t = setTimeout(() => doMove(m[0]), 650 + 700 * wait);
       }
     } else if (isMine && st.dice !== null && sent.current !== st.seq) {
-      if (pass) t = setTimeout(doPass, 1000);
-      else { const m = legalMoves(st, st.dice); if (m.length === 1) t = setTimeout(() => doMove(m[0]), 650); }
+      if (pass) t = setTimeout(doPass, 1000 + 900 * wait);
+      else { const m = legalMoves(st, st.dice); if (m.length === 1) t = setTimeout(() => doMove(m[0]), 650 + 700 * wait); }
     }
     return () => { if (t) clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +170,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     s.turn = colourPick;
     setMode('cpu'); setRoom(null); setRoomCode(null); saveLudoRoom(null);
     setMe(colourPick); reset(s); sent.current = -1; setShown(1);
-    setScreen('game'); sfx.select();
+    setScreen('game'); sfx.pop();
   };
   const enter = async (code: string, seat: number) => {
     const r = await fetchRoom(code);
@@ -146,7 +178,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     setMode('online'); setMe(seat); setRoomCode(code); saveLudoRoom(code); sent.current = -1;
     const s = (r.state as unknown as LState) || initState([0, 2]);
     reset(s); if (s.dice) setShown(s.dice);
-    setRoom(r); setScreen('game'); sfx.select();
+    setRoom(r); setScreen('game'); sfx.pop();
   };
   const doCreate = async () => {
     const n = name.trim() || 'Player'; saveName(n); setBusy(true);
@@ -172,7 +204,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const leave = () => { saveLudoRoom(null); setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); };
+  const leave = () => { if (comms.voiceOn) comms.toggleVoice(); saveLudoRoom(null); setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); setChatOpen(false); setEmojiOpen(false); };
 
   const share = async () => {
     if (!roomCode) return;
@@ -201,50 +233,76 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
   })();
 
   const scene = (
-    <LudoScene st={st} shownDice={shown} nonce={nonce} movable={moves} canRoll={canRoll}
+    <LudoScene st={st} shownDice={shown} nonce={nonce} movable={moves} canRoll={canRoll} rollStyle={rollStyle}
       onPick={(p) => { if (moves.includes(p)) doMove(p); }} onRoll={tapRoll} myColour={me}
       quality={quality} idle={screen === 'menu'} />
   );
 
+  const settingsSheet = settings && (
+    <div className="modal" onClick={() => setSettings(false)}>
+      <div className="box sheet" onClick={(e) => e.stopPropagation()}>
+        <p><b>Settings</b></p>
+        <label className="lbl">Dice style</label>
+        <div className="seg">
+          <button className={rollStyle === 'roll' ? 'on' : ''} onClick={() => setDice('roll')}>🎲 Rolling</button>
+          <button className={rollStyle === 'stable' ? 'on' : ''} onClick={() => setDice('stable')}>✋ Stable</button>
+        </div>
+        <label className="lbl">Sound</label>
+        <div className="seg"><button className={sound ? 'on' : ''} onClick={() => !sound && onSound()}>On</button><button className={!sound ? 'on' : ''} onClick={() => sound && onSound()}>Off</button></div>
+        <label className="lbl">Graphics</label>
+        <button className="ghost" onClick={onQuality}>{quality === 'high' ? 'High' : quality === 'medium' ? 'Medium' : 'Low'} (tap to change)</button>
+        <button className="primary sm" onClick={() => setSettings(false)}>Done</button>
+      </div>
+    </div>
+  );
+
   if (screen === 'menu') {
+    const acc = HEX[colourPick];
     return (
-      <div className="app">
+      <div className="app lmenu" style={{ ['--acc' as any]: acc }}>
         {scene}
         <button className="back" onClick={onBack}>← All Games</button>
-        <div className="menu">
-          <h1>LUDO <span>3D</span></h1>
-          <p className="sub">Roll the dice, race your pieces home</p>
-          <div className="panel">
-            <label>Your colour</label>
-            <div className="seg">{COLORS.map((c, i) => (
-              <button key={c} className={colourPick === i ? 'on' : ''} style={colourPick === i ? { background: HEX[i], borderColor: HEX[i], color: '#111' } : {}}
-                onClick={() => setColourPick(i)}>{c}</button>))}</div>
-            {!friendOpen && (<>
-              <label>Players (you + computer)</label>
+        <button className="back gear" onClick={() => setSettings(true)}>⚙</button>
+        <div className="menu lm">
+          <div className="ltitle">
+            <h1>LUDO <span>3D</span></h1>
+            <p className="sub">Roll · Race · Rule the board</p>
+          </div>
+          <div className="tabs">
+            <button className={tab === 'cpu' ? 'on' : ''} onClick={() => setTab('cpu')}>🤖 vs Computer</button>
+            <button className={tab === 'friends' ? 'on' : ''} onClick={() => setTab('friends')}>👥 With Friends</button>
+          </div>
+          <div className="glass">
+            <label className="lbl">Your colour</label>
+            <div className="swatches">
+              {COLORS.map((c, i) => (
+                <button key={c} className={'sw' + (colourPick === i ? ' on' : '')} style={{ background: `radial-gradient(circle at 35% 30%, ${HEX[i]}, ${darker(HEX[i])})` }} onClick={() => setColourPick(i)} aria-label={c}>
+                  {colourPick === i ? '✓' : ''}
+                </button>))}
+            </div>
+            {tab === 'cpu' && (<>
+              <label className="lbl">Players</label>
               <div className="seg">{[2, 3, 4].map((n) => (<button key={n} className={players === n ? 'on' : ''} onClick={() => setPlayers(n)}>{n} players</button>))}</div>
             </>)}
-            {friendOpen && (<>
-              <label>Players in room</label>
+            {tab === 'friends' && (<>
+              <label className="lbl">Players in room</label>
               <div className="seg">{[2, 3, 4].map((n) => (<button key={n} className={players === n ? 'on' : ''} onClick={() => setPlayers(n)}>{n} players</button>))}</div>
-              <label>Your name</label>
+              <label className="lbl">Your name</label>
               <input className="inp" value={name} maxLength={20} placeholder="Enter your name" onChange={(e) => setName(e.target.value)} />
-              <button className="primary sm" disabled={busy} onClick={doCreate}>{busy ? '…' : '➕ Create room'}</button>
-              <div className="or">or join a friend</div>
-              <div className="joinrow">
-                <input className="inp code" value={joinCode} maxLength={5} placeholder="CODE"
-                  onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-                <button className="primary sm" disabled={busy} onClick={doJoin}>Join</button>
-              </div>
             </>)}
           </div>
-          {!friendOpen && <button className="primary" onClick={startCpu}>▶ Play vs Computer</button>}
-          <button className="ghost" onClick={() => setFriendOpen(!friendOpen)}>{friendOpen ? '← Back to Computer' : '👥 Play with Friend (room code)'}</button>
-          <div className="row">
-            <button className="mini" onClick={onQuality}>Graphics: {quality === 'high' ? 'High' : quality === 'medium' ? 'Medium' : 'Low'}</button>
-            <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
-          </div>
+          {tab === 'cpu' && <button className="primary glow" style={{ background: `linear-gradient(90deg, ${acc}, ${darker(acc)})` }} onClick={startCpu}>▶ Play now</button>}
+          {tab === 'friends' && (<>
+            <button className="primary glow" style={{ background: `linear-gradient(90deg, ${acc}, ${darker(acc)})` }} disabled={busy} onClick={doCreate}>{busy ? '…' : '➕ Create room'}</button>
+            <div className="glass joinline">
+              <input className="inp code" value={joinCode} maxLength={5} placeholder="ROOM CODE"
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+              <button className="primary sm" disabled={busy} onClick={doJoin}>Join</button>
+            </div>
+          </>)}
           {toast && <div className="toast">{toast}</div>}
         </div>
+        {settingsSheet}
       </div>
     );
   }
@@ -259,16 +317,50 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
       <div className={'status' + (st.winner !== null ? ' end' : '')}>{status}</div>
       <div className="chips">
         {st.seats.map((c) => (
-          <div key={c} className={'chip' + (c === st.turn && st.winner === null ? ' on' : '')} style={{ borderColor: HEX[c] }}>
-            <i style={{ background: HEX[c] }} />{c === me ? 'You' : online ? nameOf(c) : COLORS[c]} <b>{st.pos[c].filter((r) => r === 56).length}/4</b>
+          <div key={c} className={'chip' + (c === st.turn && st.winner === null ? ' on' : '') + (comms.speaking.includes(c) ? ' speak' : '')} style={{ borderColor: HEX[c] }}>
+            <i style={{ background: HEX[c] }} />{c === me ? 'You' : online ? nameOf(c) : COLORS[c]} {comms.voiceSeats.includes(c) && online ? '🎙' : ''}<b>{st.pos[c].filter((r) => r === 56).length}/4</b>
           </div>))}
       </div>
+
+      {online && (
+        <div className="rail">
+          <button onClick={() => { setChatOpen(true); setEmojiOpen(false); comms.clearUnread(); }}>💬{comms.unread > 0 && <span className="badge">{comms.unread}</span>}</button>
+          <button className={comms.voiceOn ? 'live' : ''} onClick={async () => { await comms.toggleVoice(); }}>{comms.voiceOn ? '🎙' : '🔇'}</button>
+          {comms.voiceOn && <button className={comms.muted ? 'off' : ''} onClick={comms.toggleMute}>{comms.muted ? '🤐' : '🗣'}</button>}
+          <button onClick={() => setEmojiOpen(!emojiOpen)}>😀</button>
+        </div>
+      )}
+      {online && emojiOpen && (
+        <div className="emojibar">{EMOJIS.map((e) => <button key={e} onClick={() => { comms.sendEmoji(e); setEmojiOpen(false); }}>{e}</button>)}</div>
+      )}
+      <div className="reacts">
+        {comms.reactions.map((r) => (<div key={r.id} className="react" style={{ left: r.x + '%' }}><span>{r.emoji}</span><small>{r.seat === me ? 'You' : r.name}</small></div>))}
+      </div>
+
       <div className="bottom">
         <div className="btns">
           <button className="hot big" disabled={!canRoll} onClick={tapRoll}>🎲 Roll</button>
+          <button onClick={() => setSettings(true)}>⚙</button>
           {online ? <button onClick={leave}>Leave</button> : <button onClick={startCpu}>New game</button>}
         </div>
       </div>
+
+      {chatOpen && online && (
+        <div className="chatsheet">
+          <div className="chead"><b>Chat</b><button onClick={() => setChatOpen(false)}>✕</button></div>
+          <div className="clist">
+            {comms.msgs.length === 0 && <div className="cempty">Say hi 👋</div>}
+            {comms.msgs.map((m) => (
+              <div key={m.id} className={'cmsg' + (m.mine ? ' mine' : '')}>{!m.mine && <small style={{ color: HEX[m.seat] }}>{m.name}</small>}<span>{m.text}</span></div>))}
+          </div>
+          <div className="cquick">{QUICK.map((q) => <button key={q} onClick={() => comms.sendChat(q)}>{q}</button>)}</div>
+          <form className="cform" onSubmit={(e) => { e.preventDefault(); comms.sendChat(chatText); setChatText(''); }}>
+            <input className="inp" value={chatText} maxLength={120} placeholder="Type a message…" onChange={(e) => setChatText(e.target.value)} />
+            <button className="primary sm" type="submit">Send</button>
+          </form>
+        </div>
+      )}
+
       {waiting && roomCode && (
         <div className="modal"><div className="box">
           <p>Share this code with your friends</p>
@@ -282,7 +374,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
           <p className="sub">Game starts when everyone joins{me === 0 ? ', or tap Start now' : ''}.</p>
         </div></div>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {settingsSheet}
+      {(toast || comms.voiceError) && <div className="toast">{toast || comms.voiceError}</div>}
     </div>
   );
 }

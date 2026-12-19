@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three-stdlib';
+import { sfx } from './sound';
 import { HEX, LState, RING, SAFE, YARD_CENTER, cellXZ } from './ludoEngine';
 
 const CAM_ANGLE = [Math.PI, Math.PI / 2, 0, 0]; // camera azimuth so my yard is on the near side
@@ -18,74 +20,98 @@ function starTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+const mix = (hex: string, w: number) => '#' + new THREE.Color(hex).lerp(new THREE.Color('#ffffff'), w).getHexString();
+const tileGeo = new RoundedBoxGeometry(0.92, 0.07, 0.92, 3, 0.03);
+
 function Board() {
-  const star = useMemo(starTexture, []);
+  const star = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const g = c.getContext('2d')!;
+    g.shadowColor = '#ffb300'; g.shadowBlur = 10; g.fillStyle = '#d99a00'; g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5; const r = i % 2 === 0 ? 34 : 15; g.lineTo(48 + Math.cos(a) * r, 50 + Math.sin(a) * r); }
+    g.closePath(); g.fill();
+    return new THREE.CanvasTexture(c);
+  }, []);
+  const arrow = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d')!; g.fillStyle = 'rgba(255,255,255,.9)';
+    g.beginPath(); g.moveTo(14, 32); g.lineTo(46, 14); g.lineTo(46, 50); g.closePath(); g.fill();
+    return new THREE.CanvasTexture(c);
+  }, []);
+  const mats = useMemo(() => ({
+    tile: new THREE.MeshPhysicalMaterial({ color: '#fffdf6', roughness: 0.35, clearcoat: 0.5 }),
+    col: HEX.map((h) => new THREE.MeshPhysicalMaterial({ color: h, roughness: 0.3, clearcoat: 0.8, emissive: h, emissiveIntensity: 0.18 })),
+    lightCol: HEX.map((h) => new THREE.MeshPhysicalMaterial({ color: mix(h, 0.55), roughness: 0.3, clearcoat: 0.8 })),
+  }), []);
   const tris = useMemo(() => {
-    const mk = (pts: number[]) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-      g.computeVertexNormals(); return g;
-    };
-    const y = 0.081;
+    const mk = (pts: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return g; };
+    const y = 0.125;
     return [
-      mk([0, y, 0, -1.5, y, 1.5, -1.5, y, -1.5]),
-      mk([0, y, 0, -1.5, y, -1.5, 1.5, y, -1.5]),
-      mk([0, y, 0, 1.5, y, -1.5, 1.5, y, 1.5]),
-      mk([0, y, 0, 1.5, y, 1.5, -1.5, y, 1.5]),
+      mk([0, y, 0, -1.5, y, 1.5, -1.5, y, -1.5]), mk([0, y, 0, -1.5, y, -1.5, 1.5, y, -1.5]),
+      mk([0, y, 0, 1.5, y, -1.5, 1.5, y, 1.5]), mk([0, y, 0, 1.5, y, 1.5, -1.5, y, 1.5]),
     ];
   }, []);
   const homeCells: { x: number; z: number; c: number }[] = [];
   for (let c = 0; c < 4; c++) for (let k = 0; k < 5; k++) { const [x, z] = cellXZ(c, 51 + k, 0); homeCells.push({ x, z, c }); }
+  const yardPlate = useMemo(() => new RoundedBoxGeometry(6, 0.08, 6, 3, 0.12), []);
+  const yardInner = useMemo(() => new RoundedBoxGeometry(4.5, 0.06, 4.5, 3, 0.35), []);
+  const gold = <meshStandardMaterial color="#d9a93a" metalness={0.95} roughness={0.25} />;
   return (
     <group>
-      <mesh position={[0, -0.25, 0]} receiveShadow>
-        <boxGeometry args={[16, 0.5, 16]} />
-        <meshStandardMaterial color="#1b1d27" metalness={0.6} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.004, 0]}>
-        <boxGeometry args={[15.2, 0.02, 15.2]} />
-        <meshStandardMaterial color="#ff6a00" emissive="#ff6a00" emissiveIntensity={1.4} />
-      </mesh>
-      <mesh position={[0, 0.03, 0]} receiveShadow>
-        <boxGeometry args={[15, 0.06, 15]} />
-        <meshStandardMaterial color="#f2ecdf" roughness={0.6} />
-      </mesh>
+      <mesh position={[0, -0.3, 0]} receiveShadow><boxGeometry args={[16.8, 0.6, 16.8]} /><meshStandardMaterial color="#10121a" metalness={0.7} roughness={0.35} /></mesh>
+      <mesh position={[0, 0.03, 0]}><boxGeometry args={[16.3, 0.1, 16.3]} />{gold}</mesh>
+      {[[-8.15, -8.15], [8.15, -8.15], [8.15, 8.15], [-8.15, 8.15]].map(([x, z], i) => (
+        <mesh key={i} position={[x, 0.12, z]}><sphereGeometry args={[0.28, 20, 14]} />{gold}</mesh>))}
+      <mesh position={[0, 0.07, 0]} receiveShadow><boxGeometry args={[15.3, 0.08, 15.3]} /><meshPhysicalMaterial color="#f7f1e3" roughness={0.5} clearcoat={0.4} /></mesh>
       {YARD_CENTER.map(([x, z], c) => (
-        <group key={c} position={[x, 0.07, z]}>
-          <mesh><boxGeometry args={[6, 0.04, 6]} /><meshStandardMaterial color={HEX[c]} roughness={0.5} /></mesh>
-          <mesh position={[0, 0.03, 0]}><boxGeometry args={[4.4, 0.03, 4.4]} /><meshStandardMaterial color="#fffaf0" roughness={0.6} /></mesh>
+        <group key={c} position={[x, 0.1, z]}>
+          <mesh geometry={yardPlate} material={mats.col[c]} />
+          <mesh geometry={yardInner} position={[0, 0.05, 0]} material={mats.lightCol[c]} />
           {[[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]].map(([a, b], i) => (
-            <mesh key={i} position={[a, 0.05, b]} rotation={[-Math.PI / 2, 0, 0]}>
-              <circleGeometry args={[0.5, 28]} /><meshStandardMaterial color={HEX[c]} roughness={0.5} />
-            </mesh>
+            <group key={i} position={[a, 0.09, b]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.62, 32]} /><meshStandardMaterial color={HEX[c]} emissive={HEX[c]} emissiveIntensity={0.35} roughness={0.4} /></mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0]}><circleGeometry args={[0.46, 32]} /><meshStandardMaterial color="#fffaf0" roughness={0.5} /></mesh>
+            </group>
           ))}
         </group>
       ))}
       {RING.map(([c, r], i) => {
         const start = i % 13 === 0;
-        const col = start ? HEX[i / 13] : '#fffdf6';
         const isStar = SAFE.has(i) && !start;
         return (
-          <group key={i} position={[c - 7, 0.075, r - 7]}>
-            <mesh receiveShadow><boxGeometry args={[0.94, 0.05, 0.94]} /><meshStandardMaterial color={col} roughness={0.55} /></mesh>
-            {isStar && (
-              <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-                <planeGeometry args={[0.8, 0.8]} /><meshBasicMaterial map={star} transparent depthWrite={false} />
-              </mesh>
-            )}
+          <group key={i} position={[c - 7, 0.12, r - 7]}>
+            <mesh geometry={tileGeo} material={start ? mats.col[i / 13] : mats.tile} receiveShadow />
+            {isStar && (<mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[0.8, 0.8]} /><meshBasicMaterial map={star} transparent depthWrite={false} /></mesh>)}
+            {start && (<mesh position={[0, 0.04, 0]} rotation={[-Math.PI / 2, 0, [0, -Math.PI / 2, Math.PI, Math.PI / 2][i / 13]]}><planeGeometry args={[0.6, 0.6]} /><meshBasicMaterial map={arrow} transparent depthWrite={false} /></mesh>)}
           </group>
         );
       })}
       {homeCells.map((h, i) => (
-        <mesh key={i} position={[h.x, 0.075, h.z]}><boxGeometry args={[0.94, 0.05, 0.94]} /><meshStandardMaterial color={HEX[h.c]} roughness={0.5} /></mesh>
+        <mesh key={i} geometry={tileGeo} material={mats.col[h.c]} position={[h.x, 0.12, h.z]} />
       ))}
-      {tris.map((g, i) => (<mesh key={i} geometry={g}><meshStandardMaterial color={HEX[i]} side={THREE.DoubleSide} roughness={0.5} /></mesh>))}
+      {tris.map((g, i) => (<mesh key={i} geometry={g}><meshPhysicalMaterial color={HEX[i]} side={THREE.DoubleSide} roughness={0.3} clearcoat={0.9} emissive={HEX[i]} emissiveIntensity={0.25} /></mesh>))}
+      <mesh position={[0, 0.14, 0]}><cylinderGeometry args={[0.55, 0.62, 0.08, 40]} />{gold}</mesh>
     </group>
   );
 }
 
+function TurnGlow({ colour }: { colour: number }) {
+  const m = useRef<THREE.Mesh>(null);
+  const [x, z] = YARD_CENTER[colour];
+  useFrame(({ clock }) => {
+    if (!m.current) return;
+    (m.current.material as THREE.MeshBasicMaterial).opacity = 0.35 + Math.sin(clock.elapsedTime * 4) * 0.2;
+  });
+  return (
+    <mesh ref={m} position={[x, 0.26, z]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[2.55, 3.05, 4, 1, Math.PI / 4]} />
+      <meshBasicMaterial color={HEX[colour]} transparent opacity={0.5} depthWrite={false} />
+    </mesh>
+  );
+}
+
 const pawnGeo = (() => {
-  const pts: [number, number][] = [[0, 0], [0.3, 0], [0.32, 0.06], [0.2, 0.16], [0.12, 0.38], [0.2, 0.46], [0.2, 0.52], [0.1, 0.6], [0, 0.62]];
+  const pts: [number, number][] = [[0, 0], [0.33, 0], [0.35, 0.05], [0.31, 0.1], [0.2, 0.18], [0.14, 0.34], [0.13, 0.42], [0.24, 0.46], [0.24, 0.52], [0.14, 0.58], [0, 0.6]];
   return new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 22);
 })();
 const headGeo = new THREE.SphereGeometry(0.19, 18, 14);
@@ -98,13 +124,14 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows }: PawnProp
   const g = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
+  const shadow = useRef<THREE.Mesh>(null);
   const st = useRef({ prev: pos, init: false, queue: [] as THREE.Vector3[], from: new THREE.Vector3(), t: 1, dur: 0.18, hop: 0.35, cur: new THREE.Vector3() });
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: HEX[colour], roughness: 0.3, metalness: 0.25, emissive: HEX[colour], emissiveIntensity: 0 }), [colour]);
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: HEX[colour], roughness: 0.22, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, emissive: HEX[colour], emissiveIntensity: 0 }), [colour]);
   useEffect(() => () => mat.dispose(), [mat]);
 
   useEffect(() => {
     const s = st.current;
-    const target = (p: number) => { const [x, z] = cellXZ(colour, p, piece); return new THREE.Vector3(x + offset[0], 0.1, z + offset[1]); };
+    const target = (p: number) => { const [x, z] = cellXZ(colour, p, piece); return new THREE.Vector3(x + offset[0], 0.12, z + offset[1]); };
     if (!s.init) { s.init = true; s.cur.copy(target(pos)); g.current?.position.copy(s.cur); s.prev = pos; return; }
     if (pos === s.prev) { // only offset changed
       s.queue = [target(pos)]; s.from.copy(s.cur); s.t = 0; s.dur = 0.15; s.hop = 0.05; return;
@@ -123,8 +150,8 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows }: PawnProp
       s.t = Math.min(1, s.t + dt / s.dur);
       const tgt = s.queue[0];
       s.cur.lerpVectors(s.from, tgt, s.t);
-      s.cur.y = 0.1 + Math.sin(Math.PI * s.t) * s.hop;
-      if (s.t >= 1) { s.from.copy(tgt); s.queue.shift(); s.t = 0; if (!s.queue.length) s.cur.y = 0.1; }
+      s.cur.y = 0.12 + Math.sin(Math.PI * s.t) * s.hop;
+      if (s.t >= 1) { s.from.copy(tgt); s.queue.shift(); s.t = 0; if (s.queue.length || s.dur < 0.3) sfx.step(); if (!s.queue.length) s.cur.y = 0.12; }
       gr.position.copy(s.cur);
     }
     const b = body.current;
@@ -134,12 +161,16 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows }: PawnProp
     }
     mat.emissiveIntensity += ((movable ? 0.55 : 0) - mat.emissiveIntensity) * Math.min(1, dt * 10);
     if (ring.current) ring.current.visible = movable;
+    if (shadow.current) { shadow.current.position.y = 0.135 - gr.position.y; const k = Math.max(0.5, 1 - (gr.position.y - 0.12) * 0.4); shadow.current.scale.setScalar(k); }
   });
 
   return (
     <group ref={g} onClick={(e) => { if (e.delta > 6 || !movable) return; e.stopPropagation(); onPick(); }}>
       <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <ringGeometry args={[0.38, 0.5, 28]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
+      </mesh>
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+        <circleGeometry args={[0.36, 20]} /><meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
       </mesh>
       <group ref={body} scale={1.05}>
         <mesh geometry={pawnGeo} material={mat} castShadow={shadows} />
@@ -173,40 +204,65 @@ export function faceTex(n: number) {
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
 
-function Dice({ value, nonce, active, colour, onTap }: { value: number; nonce: number; active: boolean; colour: number; onTap: () => void }) {
+const diceGeo = new RoundedBoxGeometry(1, 1, 1, 6, 0.2);
+const diceCache = new Map<number, THREE.MeshPhysicalMaterial[]>();
+function diceMats(colour: number) {
+  const hit = diceCache.get(colour); if (hit) return hit;
+  const mats = [3, 4, 1, 6, 2, 5].map((n) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    const grd = g.createRadialGradient(128, 110, 20, 128, 128, 190);
+    grd.addColorStop(0, '#' + new THREE.Color(HEX[colour]).multiplyScalar(0.8).getHexString()); grd.addColorStop(1, '#' + new THREE.Color(HEX[colour]).multiplyScalar(0.38).getHexString());
+    g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+    for (const [x, y] of PIPS[n]) {
+      g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
+      g.fillStyle = n === 1 ? '#ffe08a' : '#ffffff';
+      g.beginPath(); g.arc(x * 256, y * 256, n === 1 ? 42 : 30, 0, Math.PI * 2); g.fill();
+    }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
+    return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2 });
+  });
+  diceCache.set(colour, mats); return mats;
+}
+
+function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: number; nonce: number; active: boolean; colour: number; onTap: () => void; rollStyle: 'roll' | 'stable' }) {
   const ref = useRef<THREE.Group>(null);
-  const mats = useMemo(() => [3, 4, 1, 6, 2, 5].map((n) => new THREE.MeshStandardMaterial({ map: faceTex(n), roughness: 0.35 })), []);
-  const anim = useRef({ t: 1, from: new THREE.Quaternion(), to: new THREE.Quaternion(), spin: new THREE.Vector3(), last: nonce });
+  const mats = useMemo(() => diceMats(colour), [colour]);
+  const anim = useRef({ t: 1, spin: new THREE.Vector3(), last: nonce, pop: 1 });
   const target = useMemo(() => new THREE.Quaternion().setFromEuler(FACE_NORMALS[value] || FACE_NORMALS[1]), [value]);
 
   useEffect(() => {
     const a = anim.current;
     if (nonce !== a.last) {
-      a.last = nonce; a.t = 0;
-      a.spin.set(8 + Math.random() * 6, 6 + Math.random() * 8, 7 + Math.random() * 6);
+      a.last = nonce;
+      if (rollStyle === 'roll') { a.t = 0; a.spin.set(8 + Math.random() * 6, 6 + Math.random() * 8, 7 + Math.random() * 6); sfx.diceRoll(); setTimeout(sfx.diceLand, 850); }
+      else { a.pop = 0; ref.current?.quaternion.copy(target); sfx.diceLand(); }
     }
-  }, [nonce]);
+  }, [nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ clock }, dt) => {
     const g = ref.current; if (!g) return;
     const a = anim.current;
-    if (a.t < 1) {
+    if (rollStyle === 'roll' && a.t < 1) {
       a.t = Math.min(1, a.t + dt / 0.9);
       const k = 1 - a.t;
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(a.spin.x * k * k * 2, a.spin.y * k * k * 2, a.spin.z * k * k * 2));
       g.quaternion.copy(target).multiply(q);
       g.position.y = 1.8 + Math.sin(Math.PI * a.t) * 1.3;
+      g.scale.setScalar(1.5);
     } else {
-      g.quaternion.slerp(target, Math.min(1, dt * 12));
+      g.quaternion.slerp(target, Math.min(1, dt * 14));
       g.position.y = 1.8 + (active ? Math.sin(clock.elapsedTime * 3) * 0.08 : 0);
+      a.pop = Math.min(1, a.pop + dt * 5);
+      g.scale.setScalar(1.5 * (1 + Math.sin(Math.PI * a.pop) * 0.28));
     }
   });
   return (
     <group>
-      <mesh position={[0, 0.1, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.9, 1.15, 40]} /><meshBasicMaterial color={HEX[colour]} transparent opacity={active ? 0.95 : 0.4} />
+      <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[1.0, 1.25, 48]} /><meshBasicMaterial color={HEX[colour]} transparent opacity={active ? 0.95 : 0.4} />
       </mesh>
       <group ref={ref} position={[0, 1.8, 0]} scale={1.5} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onTap(); }}>
-        <mesh material={mats} castShadow><boxGeometry args={[1, 1, 1]} /></mesh>
+        <mesh geometry={diceGeo} material={mats} castShadow />
       </group>
     </group>
   );
@@ -214,7 +270,7 @@ function Dice({ value, nonce, active, colour, onTap }: { value: number; nonce: n
 
 export interface LudoSceneProps {
   st: LState; shownDice: number; nonce: number; movable: number[]; canRoll: boolean;
-  onPick: (piece: number) => void; onRoll: () => void; myColour: number; quality: 'high' | 'medium' | 'low'; idle: boolean;
+  onPick: (piece: number) => void; onRoll: () => void; rollStyle: 'roll' | 'stable'; myColour: number; quality: 'high' | 'medium' | 'low'; idle: boolean;
 }
 
 export default function LudoScene(p: LudoSceneProps) {
@@ -260,7 +316,9 @@ export default function LudoScene(p: LudoSceneProps) {
         <Pawn key={`${c}-${i}`} colour={c} piece={i} pos={r} offset={offsets[`${c}-${i}`] || [0, 0]}
           movable={c === p.st.turn && p.movable.includes(i)} onPick={() => p.onPick(i)} shadows={high} />
       )))}
-      <Dice value={p.shownDice} nonce={p.nonce} active={p.canRoll} colour={p.st.turn} onTap={p.onRoll} />
+      <Dice value={p.shownDice} nonce={p.nonce} active={p.canRoll} colour={p.st.turn} onTap={p.onRoll} rollStyle={p.rollStyle} />
+      {p.st.winner === null && <TurnGlow colour={p.st.turn} />}
+      {p.st.seats.map((c) => (<pointLight key={c} position={[YARD_CENTER[c][0] * 1.2, 3, YARD_CENTER[c][1] * 1.2]} color={HEX[c]} intensity={c === p.st.turn ? 26 : 8} distance={10} />))}
       {p.quality !== 'low' && <Sparkles count={60} scale={[22, 8, 22]} size={3} speed={0.4} color="#ff8a2a" position={[0, 4, 0]} />}
       <OrbitControls makeDefault enablePan={false} minDistance={10} maxDistance={46} minPolarAngle={0.3} maxPolarAngle={1.35}
         enableDamping dampingFactor={0.08} autoRotate={p.idle} autoRotateSpeed={0.6} />

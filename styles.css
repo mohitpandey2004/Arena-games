@@ -91,3 +91,50 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .joinbox{background:rgba(15,17,26,.8);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(10px)}
 .joinbox label{font-size:12px;color:#99a;text-transform:uppercase;letter-spacing:1px}
 .hub-foot{display:flex;gap:8px;justify-content:center;margin-top:4px}
+/* ---- Ludo premium ---- */
+.lmenu::before{content:'';position:absolute;inset:0;background:radial-gradient(80% 50% at 50% 100%,color-mix(in srgb,var(--acc) 40%,transparent),transparent 70%);pointer-events:none;z-index:1}
+.lm{z-index:2}
+.back.gear{left:auto;right:12px}
+.ltitle{text-align:center}
+.ltitle h1{font-size:40px;text-shadow:0 0 24px color-mix(in srgb,var(--acc) 70%,transparent)}
+.ltitle h1 span{color:var(--acc);text-shadow:0 0 22px var(--acc)}
+.tabs{display:flex;width:100%;max-width:420px;background:rgba(15,17,26,.8);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:4px;gap:4px;backdrop-filter:blur(10px)}
+.tabs button{flex:1;padding:11px 4px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:700;color:#aab}
+.tabs button.on{background:var(--acc);color:#111;box-shadow:0 4px 16px color-mix(in srgb,var(--acc) 50%,transparent)}
+.glass{width:100%;max-width:420px;background:rgba(15,17,26,.72);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.lbl{font-size:11px;color:#99a;text-transform:uppercase;letter-spacing:1px}
+.swatches{display:flex;gap:12px;justify-content:center;padding:4px 0}
+.sw{width:54px;height:54px;border-radius:50%;border:3px solid rgba(255,255,255,.25);font-size:22px;font-weight:900;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);box-shadow:inset 0 -6px 10px rgba(0,0,0,.35),0 6px 14px rgba(0,0,0,.4);transition:transform .15s}
+.sw.on{border-color:#fff;transform:scale(1.12);box-shadow:inset 0 -6px 10px rgba(0,0,0,.35),0 0 0 3px rgba(255,255,255,.2),0 8px 22px rgba(0,0,0,.5)}
+.primary.glow{color:#111;box-shadow:0 8px 28px color-mix(in srgb,var(--acc) 55%,transparent)}
+.joinline{flex-direction:row;gap:8px;padding:10px}
+.joinline .inp{flex:1}.joinline .primary{width:90px}
+.sheet{width:min(92vw,360px);display:flex;flex-direction:column;gap:8px;text-align:left}
+.sheet p{margin:0 0 4px;text-align:center}
+.sheet .lbl{margin-top:4px}
+/* chips: speaking */
+.chip.speak{box-shadow:0 0 0 3px #35d07f,0 0 14px #35d07f}
+/* online rail */
+.rail{position:absolute;right:10px;bottom:calc(max(80px,env(safe-area-inset-bottom) + 70px));display:flex;flex-direction:column;gap:10px;z-index:7}
+.rail button{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(20,22,32,.88);font-size:20px;backdrop-filter:blur(8px);box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.rail button.live{background:#1d9b5b;border-color:#35d07f;box-shadow:0 0 16px rgba(53,208,127,.7)}
+.rail button.off{background:#7a2a2a}
+.badge{position:absolute;top:-4px;right:-4px;background:#ff3b30;color:#fff;font-size:11px;font-weight:800;min-width:18px;height:18px;border-radius:9px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.emojibar{position:absolute;right:64px;bottom:calc(max(80px,env(safe-area-inset-bottom) + 70px));display:flex;gap:6px;background:rgba(20,22,32,.92);border:1px solid rgba(255,255,255,.15);border-radius:26px;padding:6px 8px;z-index:8;flex-wrap:wrap;max-width:230px}
+.emojibar button{font-size:24px;background:transparent;border:0;padding:2px 3px}
+.reacts{position:absolute;inset:0;pointer-events:none;z-index:9;overflow:hidden}
+.react{position:absolute;bottom:130px;display:flex;flex-direction:column;align-items:center;animation:floatup 2.5s ease-out forwards}
+.react span{font-size:46px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.6))}
+.react small{font-size:11px;background:rgba(0,0,0,.6);padding:2px 8px;border-radius:10px}
+@keyframes floatup{0%{transform:translateY(0) scale(.5);opacity:0}15%{transform:translateY(-30px) scale(1.2);opacity:1}100%{transform:translateY(-330px) scale(1);opacity:0}}
+.chatsheet{position:absolute;left:0;right:0;bottom:0;height:52%;background:rgba(12,14,22,.97);border-top:1px solid #ff7a1a;border-radius:20px 20px 0 0;z-index:12;display:flex;flex-direction:column;padding:10px 12px max(12px,env(safe-area-inset-bottom))}
+.chead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.chead button{background:transparent;border:0;font-size:18px}
+.clist{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;touch-action:pan-y}
+.cempty{color:#778;text-align:center;margin-top:20px}
+.cmsg{align-self:flex-start;max-width:80%;background:#1b1e2b;border-radius:14px 14px 14px 4px;padding:6px 10px;display:flex;flex-direction:column;font-size:14px;word-break:break-word}
+.cmsg.mine{align-self:flex-end;background:#ff6a00;color:#111;border-radius:14px 14px 4px 14px}
+.cmsg small{font-weight:800;font-size:11px}
+.cquick{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
+.cquick button{flex:none;font-size:12px;padding:6px 10px;border-radius:14px;background:#1b1e2b;border:1px solid #333}
+.cform{display:flex;gap:8px}.cform .inp{flex:1}.cform .primary{width:80px}

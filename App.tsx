@@ -332,7 +332,7 @@ export default function App() {
   }
 
   if (view === 'ludo') {
-    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setView('hub'); }} initialCode={ludoCode || undefined} />;
+    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setView('hub'); }} initialCode={ludoCode || undefined} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (screen === 'menu') {
