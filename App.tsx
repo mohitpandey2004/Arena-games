@@ -1,0 +1,237 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Chess, Move } from 'chess.js';
+import Scene from './Scene';
+import { FIRE_ARENA_URL } from './config';
+import { PieceData, PColor, applyMove, findKing, piecesFromChess } from './game';
+import { setSound, sfx } from './sound';
+
+type Level = 'easy' | 'medium' | 'hard';
+type Screen = 'menu' | 'game';
+const SYM: Record<string, string> = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛', k: '♚' };
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('menu');
+  const [level, setLevel] = useState<Level>('medium');
+  const [colorPick, setColorPick] = useState<'w' | 'b' | 'r'>('w');
+  const [quality, setQuality] = useState<'high' | 'low'>(() => (window.matchMedia('(max-width: 700px)').matches ? 'low' : 'high'));
+  const [sound, setSoundState] = useState(true);
+  const [soon, setSoon] = useState<string | null>(null);
+
+  const [me, setMe] = useState<PColor>('w');
+  const chess = useRef(new Chess());
+  const [pieces, setPieces] = useState<PieceData[]>(() => piecesFromChess(chess.current));
+  const [fen, setFen] = useState(chess.current.fen());
+  const [selected, setSelected] = useState<string | null>(null);
+  const [lastMove, setLastMove] = useState<{ from: string; to: string } | null>(null);
+  const [hint, setHint] = useState<{ from: string; to: string } | null>(null);
+  const [thinking, setThinking] = useState(false);
+  const [promo, setPromo] = useState<{ from: string; to: string } | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
+  const [captured, setCaptured] = useState<{ w: string[]; b: string[] }>({ w: [], b: [] });
+  const [resigned, setResigned] = useState(false);
+
+  const worker = useRef<Worker | null>(null);
+  const reqId = useRef(0);
+
+  useEffect(() => { setSound(sound); }, [sound]);
+  useEffect(() => {
+    const w = new Worker(new URL('./ai.worker.ts', import.meta.url), { type: 'module' });
+    worker.current = w;
+    return () => w.terminate();
+  }, []);
+
+  const turn = chess.current.turn() as PColor;
+  const over = chess.current.isGameOver() || resigned;
+
+  const ask = useCallback((lvl: Level | 'hint') => new Promise<{ from: string; to: string; promotion?: string } | null>((res) => {
+    const id = ++reqId.current;
+    const w = worker.current!;
+    const h = (e: MessageEvent) => {
+      if (e.data.id !== id) return;
+      w.removeEventListener('message', h);
+      res(e.data.move);
+    };
+    w.addEventListener('message', h);
+    w.postMessage({ id, fen: chess.current.fen(), level: lvl });
+  }), []);
+
+  const play = useCallback((m: Move) => {
+    setPieces((p) => applyMove(p, m));
+    setHistory((h) => [...h, m.san]);
+    if (m.captured) setCaptured((c) => ({ ...c, [m.color]: [...c[m.color], m.captured!] }));
+    setLastMove({ from: m.from, to: m.to });
+    setHint(null); setSelected(null);
+    setFen(chess.current.fen());
+    if (chess.current.isCheckmate()) (m.color === me ? sfx.win : sfx.lose)();
+    else if (chess.current.inCheck()) sfx.check();
+    else if (m.captured) sfx.capture();
+    else sfx.move();
+  }, [me]);
+
+  // computer turn
+  useEffect(() => {
+    if (screen !== 'game' || over || turn === me) return;
+    let cancelled = false;
+    setThinking(true);
+    const t0 = Date.now();
+    ask(level).then(async (mv) => {
+      const wait = Math.max(0, 500 - (Date.now() - t0));
+      await new Promise((r) => setTimeout(r, wait));
+      if (cancelled || !mv) { setThinking(false); return; }
+      const m = chess.current.move(mv);
+      setThinking(false);
+      if (m) play(m);
+    });
+    return () => { cancelled = true; };
+  }, [fen, screen, over, turn, me, level, ask, play]);
+
+  const startGame = () => {
+    const c = colorPick === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : colorPick;
+    chess.current = new Chess();
+    setMe(c);
+    setPieces(piecesFromChess(chess.current));
+    setFen(chess.current.fen());
+    setHistory([]); setCaptured({ w: [], b: [] }); setLastMove(null); setHint(null);
+    setSelected(null); setPromo(null); setResigned(false); setThinking(false);
+    setScreen('game');
+    sfx.select();
+  };
+
+  const legal = useMemo(() => {
+    if (!selected || over) return [];
+    return chess.current.moves({ square: selected as any, verbose: true }).map((m) => ({ to: m.to, capture: !!m.captured }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, fen, over]);
+
+  const onSquare = (sq: string) => {
+    if (over || thinking || turn !== me || promo) return;
+    const c = chess.current;
+    if (selected && legal.some((l) => l.to === sq)) {
+      const mv = c.moves({ square: selected as any, verbose: true }).find((m) => m.to === sq)!;
+      if (mv.promotion) { setPromo({ from: selected, to: sq }); return; }
+      const m = c.move({ from: selected, to: sq });
+      if (m) play(m);
+      return;
+    }
+    const p = c.get(sq as any);
+    if (p && p.color === me) { setSelected(sq === selected ? null : sq); setHint(null); sfx.select(); }
+    else setSelected(null);
+  };
+
+  const choosePromo = (t: 'q' | 'r' | 'b' | 'n') => {
+    if (!promo) return;
+    const m = chess.current.move({ from: promo.from, to: promo.to, promotion: t });
+    setPromo(null);
+    if (m) play(m);
+  };
+
+  const undo = () => {
+    if (thinking || history.length === 0) return;
+    const c = chess.current;
+    const n = c.turn() === me ? 2 : 1;
+    for (let i = 0; i < n && c.history().length; i++) c.undo();
+    // rebuild visual state from scratch
+    const replay = new Chess();
+    const base = piecesFromChess(replay);
+    let ps = base; const caps = { w: [] as string[], b: [] as string[] }; const hist: string[] = [];
+    let last: { from: string; to: string } | null = null;
+    for (const mv of c.history({ verbose: true })) {
+      const real = replay.move(mv.san);
+      ps = applyMove(ps, real); hist.push(real.san);
+      if (real.captured) caps[real.color].push(real.captured);
+      last = { from: real.from, to: real.to };
+    }
+    setPieces(ps); setHistory(hist); setCaptured(caps); setLastMove(last);
+    setHint(null); setSelected(null); setFen(c.fen()); setResigned(false);
+  };
+
+  const getHint = async () => {
+    if (over || thinking || turn !== me) return;
+    const mv = await ask('hint');
+    if (mv) setHint({ from: mv.from, to: mv.to });
+  };
+
+  const status = (() => {
+    const c = chess.current;
+    if (resigned) return 'You resigned. Computer wins.';
+    if (c.isCheckmate()) return (c.turn() === me ? 'Checkmate — Computer wins' : 'Checkmate — You win! 🎉');
+    if (c.isStalemate()) return 'Stalemate — Draw';
+    if (c.isDraw()) return 'Draw';
+    if (thinking) return 'Computer is thinking…';
+    if (c.inCheck()) return c.turn() === me ? 'Check! Save your king' : 'Check!';
+    return c.turn() === me ? 'Your turn' : "Computer's turn";
+  })();
+
+  const checkSquare = !over || chess.current.isCheckmate() ? (chess.current.inCheck() ? findKing(chess.current, chess.current.turn() as PColor) : null) : null;
+
+  const movesRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { movesRef.current?.scrollTo({ left: 99999 }); }, [history]);
+
+  const Scn = (
+    <Scene
+      pieces={pieces} selected={selected} legal={legal} lastMove={lastMove} checkSquare={checkSquare}
+      hint={hint} onSquare={onSquare} viewFrom={screen === 'menu' ? 'w' : me} quality={quality} idle={screen === 'menu'}
+    />
+  );
+
+  if (screen === 'menu') {
+    return (
+      <div className="app">
+        {Scn}
+        <a className="back" href={FIRE_ARENA_URL}>← Fire Arena</a>
+        <div className="menu">
+          <h1>ARENA <span>GAMES</span></h1>
+          <p className="sub">Play 3D games with friends & computer</p>
+          <div className="cards">
+            <div className="card active"><b>♞ Chess 3D</b><small>Vs Computer</small></div>
+            <div className="card dim" onClick={() => setSoon('Ludo 3D is coming soon!')}><b>🎲 Ludo 3D</b><small>Coming soon</small></div>
+          </div>
+          <div className="panel">
+            <label>Difficulty</label>
+            <div className="seg">{(['easy', 'medium', 'hard'] as Level[]).map((l) => (
+              <button key={l} className={level === l ? 'on' : ''} onClick={() => setLevel(l)}>{l[0].toUpperCase() + l.slice(1)}</button>))}</div>
+            <label>Play as</label>
+            <div className="seg">{([['w', 'White'], ['b', 'Black'], ['r', 'Random']] as const).map(([k, t]) => (
+              <button key={k} className={colorPick === k ? 'on' : ''} onClick={() => setColorPick(k)}>{t}</button>))}</div>
+          </div>
+          <button className="primary" onClick={startGame}>▶ Play vs Computer</button>
+          <button className="ghost" onClick={() => setSoon('Play with a friend (room code) is coming soon!')}>👥 Play with Friend — soon</button>
+          <div className="row">
+            <button className="mini" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')}>Graphics: {quality === 'high' ? 'High' : 'Low'}</button>
+            <button className="mini" onClick={() => setSoundState(!sound)}>Sound: {sound ? 'On' : 'Off'}</button>
+          </div>
+          {soon && <div className="toast" onClick={() => setSoon(null)}>{soon}</div>}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="app">
+      {Scn}
+      <div className="top">
+        <button className="mini" onClick={() => setScreen('menu')}>☰ Menu</button>
+        <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
+      </div>
+      <div className={'status' + (over ? ' end' : '')}>{status}</div>
+      <div className="caps">
+        <div>{captured[me === 'w' ? 'b' : 'w'].map((t, i) => <span key={i}>{SYM[t]}</span>)}</div>
+        <div className="dark">{captured[me].map((t, i) => <span key={i}>{SYM[t]}</span>)}</div>
+      </div>
+      <div className="bottom">
+        <div className="moves" ref={movesRef}>{history.map((s, i) => <span key={i}>{i % 2 === 0 ? `${i / 2 + 1}. ` : ''}{s}</span>)}</div>
+        <div className="btns">
+          <button onClick={undo} disabled={thinking || history.length === 0}>↶ Undo</button>
+          <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>
+          <button onClick={() => !over && setResigned(true)} disabled={over}>🏳 Resign</button>
+          <button className="hot" onClick={startGame}>New</button>
+        </div>
+      </div>
+      {promo && (
+        <div className="modal"><div className="box"><p>Promote to</p>
+          <div className="seg">{(['q', 'r', 'b', 'n'] as const).map((t) => <button key={t} onClick={() => choosePromo(t)}>{SYM[t]}</button>)}</div>
+        </div></div>
+      )}
+    </div>
+  );
+}
