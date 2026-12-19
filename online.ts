@@ -16,6 +16,8 @@ export interface Room {
   winner: 'white' | 'black' | 'draw' | null;
   end_reason: string | null;
   state?: unknown;
+  names?: Record<string, string>;
+  max_players?: number;
 }
 
 export function getToken(): string {
@@ -57,15 +59,19 @@ export async function finishGame(code: string, winner: 'white' | 'black' | 'draw
 }
 
 // ---------- Ludo ----------
-export async function ludoCreate(name: string) {
-  const { data, error } = await supabase.rpc('ludo_create_room', { p_token: getToken(), p_name: name });
+export async function ludoCreate(name: string, max: number) {
+  const { data, error } = await supabase.rpc('ludo_create_room', { p_token: getToken(), p_name: name, p_max: max });
   if (error) throw new Error(error.message);
-  return data as { code: string; color: 'w' | 'b' };
+  return data as { code: string; seat: number; max: number };
 }
 export async function ludoJoin(code: string, name: string) {
   const { data, error } = await supabase.rpc('ludo_join_room', { p_code: code, p_token: getToken(), p_name: name });
   if (error) throw new Error(error.message);
-  return data as { code: string; color: 'w' | 'b' };
+  return data as { code: string; seat: number; max: number };
+}
+export async function ludoStart(code: string) {
+  const { error } = await supabase.rpc('ludo_start', { p_code: code, p_token: getToken() });
+  if (error) throw new Error(error.message);
 }
 export async function ludoRoll(code: string) {
   const { data, error } = await supabase.rpc('ludo_roll', { p_code: code, p_token: getToken() });

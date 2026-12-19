@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import LudoScene from './LudoScene';
 import { FIRE_ARENA_URL } from './config';
 import { COLORS, HEX, LState, applyMove, botPick, initState, legalMoves, mustPass, passTurn } from './ludoEngine';
-import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
+import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
 import { sfx } from './sound';
 
 interface Props { quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; initialCode?: string }
@@ -114,7 +114,12 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
   useEffect(() => {
     if (!online || !roomCode) return;
     let alive = true;
-    const take = (r: Room) => { setRoom(r); if (r.state) adopt(r.state as unknown as LState); };
+    const take = (r: Room) => {
+      setRoom(r);
+      const ns = r.state as unknown as LState | null;
+      if (!ns) return;
+      if (JSON.stringify(ns.seats) !== JSON.stringify(stRef.current.seats)) reset(ns); else adopt(ns);
+    };
     const pull = async () => { const r = await fetchRoom(roomCode); if (alive && r) take(r); };
     const ch = supabase.channel('ludo-' + roomCode)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${roomCode}` },
@@ -135,24 +140,24 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     setMe(colourPick); reset(s); sent.current = -1; setShown(1);
     setScreen('game'); sfx.select();
   };
-  const enter = async (code: string, color: 'w' | 'b') => {
+  const enter = async (code: string, seat: number) => {
     const r = await fetchRoom(code);
     if (!r) throw new Error('Room not found');
-    setMode('online'); setMe(color === 'w' ? 0 : 2); setRoomCode(code); saveLudoRoom(code); sent.current = -1;
+    setMode('online'); setMe(seat); setRoomCode(code); saveLudoRoom(code); sent.current = -1;
     const s = (r.state as unknown as LState) || initState([0, 2]);
     reset(s); if (s.dice) setShown(s.dice);
     setRoom(r); setScreen('game'); sfx.select();
   };
   const doCreate = async () => {
     const n = name.trim() || 'Player'; saveName(n); setBusy(true);
-    try { const r = await ludoCreate(n); await enter(r.code, r.color); } catch (e: any) { flash(e.message || 'Could not create room'); }
+    try { const r = await ludoCreate(n, players); await enter(r.code, r.seat); } catch (e: any) { flash(e.message || 'Could not create room'); }
     setBusy(false);
   };
   const doJoin = async () => {
     const n = name.trim() || 'Player'; saveName(n);
     if (joinCode.trim().length < 4) { flash('Enter the room code'); return; }
     setBusy(true);
-    try { const r = await ludoJoin(joinCode.trim(), n); await enter(r.code, r.color); } catch (e: any) { flash(e.message || 'Could not join'); }
+    try { const r = await ludoJoin(joinCode.trim(), n); await enter(r.code, r.seat); } catch (e: any) { flash(e.message || 'Could not join'); }
     setBusy(false);
   };
   useEffect(() => {
@@ -162,7 +167,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
       try {
         const r = await ludoJoin(code, getName() || 'Player');
         const rm = await fetchRoom(code);
-        if (rm && rm.status !== 'finished') await enter(r.code, r.color); else saveLudoRoom(null);
+        if (rm && rm.status !== 'finished') await enter(r.code, r.seat); else saveLudoRoom(null);
       } catch { saveLudoRoom(null); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -181,11 +186,11 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
 
   const nameOf = (c: number) => {
     if (c === me) return 'You';
-    if (online) return (c === 0 ? room?.white_name : room?.black_name) || 'Friend';
+    if (online) return room?.names?.[String(c)] || 'Friend';
     return `Computer (${COLORS[c]})`;
   };
   const status = (() => {
-    if (waiting) return 'Waiting for friend…';
+    if (waiting) return `Waiting for friends… (${Object.keys(room?.names || {}).length}/${room?.max_players || 2})`;
     if (st.winner !== null) return st.winner === me ? 'You win! 🎉' : `${nameOf(st.winner)} wins`;
     if (st.turn === me) {
       if (st.dice === null) return 'Your turn — tap the dice 🎲';
@@ -219,9 +224,11 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
               <div className="seg">{[2, 3, 4].map((n) => (<button key={n} className={players === n ? 'on' : ''} onClick={() => setPlayers(n)}>{n} players</button>))}</div>
             </>)}
             {friendOpen && (<>
+              <label>Players in room</label>
+              <div className="seg">{[2, 3, 4].map((n) => (<button key={n} className={players === n ? 'on' : ''} onClick={() => setPlayers(n)}>{n} players</button>))}</div>
               <label>Your name</label>
               <input className="inp" value={name} maxLength={20} placeholder="Enter your name" onChange={(e) => setName(e.target.value)} />
-              <button className="primary sm" disabled={busy} onClick={doCreate}>{busy ? '…' : '➕ Create room (1 vs 1)'}</button>
+              <button className="primary sm" disabled={busy} onClick={doCreate}>{busy ? '…' : '➕ Create room'}</button>
               <div className="or">or join a friend</div>
               <div className="joinrow">
                 <input className="inp code" value={joinCode} maxLength={5} placeholder="CODE"
@@ -264,11 +271,15 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
       </div>
       {waiting && roomCode && (
         <div className="modal"><div className="box">
-          <p>Share this code with your friend</p>
+          <p>Share this code with your friends</p>
           <div className="bigcode">{roomCode}</div>
           <button className="primary sm" onClick={share}>📤 Share link</button>
           <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(roomCode); flash('Code copied!'); } catch { /* */ } }}>Copy code</button>
-          <p className="sub">Waiting for friend to join…</p>
+          <p className="sub">Joined {Object.keys(room?.names || {}).length}/{room?.max_players || 2}: {Object.values(room?.names || {}).join(', ')}</p>
+          {me === 0 && Object.keys(room?.names || {}).length >= 2 && (
+            <button className="primary sm" onClick={async () => { try { await ludoStart(roomCode); await resync(); } catch (e: any) { flash(e.message); } }}>▶ Start now</button>
+          )}
+          <p className="sub">Game starts when everyone joins{me === 0 ? ', or tap Start now' : ''}.</p>
         </div></div>
       )}
       {toast && <div className="toast">{toast}</div>}
