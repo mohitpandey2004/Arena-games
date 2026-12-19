@@ -4,6 +4,7 @@ import { Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { build } from './pieces';
 import { faceTex } from './LudoScene';
+import { Backdrop } from './Backdrop';
 
 function Float({ children, pos, speed = 1, phase = 0, spin = 0.4 }: { children: React.ReactNode; pos: [number, number, number]; speed?: number; phase?: number; spin?: number }) {
   const g = useRef<THREE.Group>(null);
@@ -45,8 +46,8 @@ export default function HubScene({ low }: { low: boolean }) {
   return (
     <Canvas dpr={low ? 1 : [1, 2]} camera={{ position: [0, 0.5, 13], fov: 55 }} gl={{ antialias: true }}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-      <color attach="background" args={['#07080d']} />
-      <fog attach="fog" args={['#07080d', 14, 30]} />
+      <color attach="background" args={['#0b0820']} />
+      <Backdrop />
       <ambientLight intensity={0.9} />
       <hemisphereLight args={['#ffffff', '#553322', 0.7]} />
       <directionalLight position={[5, 8, 6]} intensity={1.6} />

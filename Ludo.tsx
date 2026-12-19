@@ -35,6 +35,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   const [chatText, setChatText] = useState('');
   const [rollStyle, setRollStyle] = useState<'roll' | 'stable'>(() => { try { return localStorage.getItem('ag_dice') === 'stable' ? 'stable' : 'roll'; } catch { return 'roll'; } });
   const rollRef = useRef(rollStyle); rollRef.current = rollStyle;
+  const [lockView, setLockView] = useState<boolean>(() => { try { return localStorage.getItem('ag_view') !== 'free'; } catch { return true; } });
+  const setView = (lock: boolean) => { setLockView(lock); try { localStorage.setItem('ag_view', lock ? 'locked' : 'free'); } catch { /* ignore */ } };
 
   const [me, setMe] = useState(0);
   const [st, setSt] = useState<LState>(() => initState([0, 2]));
@@ -233,7 +235,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   })();
 
   const scene = (
-    <LudoScene st={st} shownDice={shown} nonce={nonce} movable={moves} canRoll={canRoll} rollStyle={rollStyle}
+    <LudoScene st={st} shownDice={shown} nonce={nonce} movable={moves} canRoll={canRoll} rollStyle={rollStyle} lockView={lockView}
       onPick={(p) => { if (moves.includes(p)) doMove(p); }} onRoll={tapRoll} myColour={me}
       quality={quality} idle={screen === 'menu'} />
   );
@@ -242,10 +244,15 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     <div className="modal" onClick={() => setSettings(false)}>
       <div className="box sheet" onClick={(e) => e.stopPropagation()}>
         <p><b>Settings</b></p>
-        <label className="lbl">Dice style</label>
+        <label className="lbl">Board view</label>
+        <div className="seg">
+          <button className={lockView ? 'on' : ''} onClick={() => setView(true)}>🔒 Stable</button>
+          <button className={!lockView ? 'on' : ''} onClick={() => setView(false)}>🔄 Free rotate</button>
+        </div>
+        <label className="lbl">Dice animation</label>
         <div className="seg">
           <button className={rollStyle === 'roll' ? 'on' : ''} onClick={() => setDice('roll')}>🎲 Rolling</button>
-          <button className={rollStyle === 'stable' ? 'on' : ''} onClick={() => setDice('stable')}>✋ Stable</button>
+          <button className={rollStyle === 'stable' ? 'on' : ''} onClick={() => setDice('stable')}>⚡ Quick</button>
         </div>
         <label className="lbl">Sound</label>
         <div className="seg"><button className={sound ? 'on' : ''} onClick={() => !sound && onSound()}>On</button><button className={!sound ? 'on' : ''} onClick={() => sound && onSound()}>Off</button></div>

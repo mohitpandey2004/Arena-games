@@ -4,6 +4,7 @@ import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { sfx } from './sound';
+import { Backdrop, Podium } from './Backdrop';
 import { HEX, LState, RING, SAFE, YARD_CENTER, cellXZ } from './ludoEngine';
 
 const CAM_ANGLE = [Math.PI, Math.PI / 2, 0, 0]; // camera azimuth so my yard is on the near side
@@ -270,7 +271,7 @@ function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: numbe
 
 export interface LudoSceneProps {
   st: LState; shownDice: number; nonce: number; movable: number[]; canRoll: boolean;
-  onPick: (piece: number) => void; onRoll: () => void; rollStyle: 'roll' | 'stable'; myColour: number; quality: 'high' | 'medium' | 'low'; idle: boolean;
+  onPick: (piece: number) => void; onRoll: () => void; rollStyle: 'roll' | 'stable'; lockView: boolean; myColour: number; quality: 'high' | 'medium' | 'low'; idle: boolean;
 }
 
 export default function LudoScene(p: LudoSceneProps) {
@@ -297,15 +298,16 @@ export default function LudoScene(p: LudoSceneProps) {
   const cam: [number, number, number] = [Math.sin(ang) * d, h, Math.cos(ang) * d];
   return (
     <Canvas
-      key={`${p.myColour}-${p.quality}-${p.idle ? 'm' : 'g'}`}
+      key={`${p.myColour}-${p.quality}-${p.idle ? 'm' : 'g'}-${p.lockView ? 'L' : 'F'}`}
       shadows={high}
       dpr={p.quality === 'low' ? [1, 1.5] : [1, 2.25]}
       camera={{ position: cam, fov: portrait ? 58 : 40 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <color attach="background" args={['#07080d']} />
-      <fog attach="fog" args={['#07080d', 30, 60]} />
+      <color attach="background" args={['#0b0820']} />
+      <Backdrop />
+      <Podium y={-0.85} r={12} />
       <ambientLight intensity={0.95} />
       <hemisphereLight args={['#ffffff', '#443322', 0.7]} />
       <directionalLight position={[6, 14, 6]} intensity={1.5} castShadow={high} shadow-mapSize={[1024, 1024]}
@@ -319,8 +321,8 @@ export default function LudoScene(p: LudoSceneProps) {
       <Dice value={p.shownDice} nonce={p.nonce} active={p.canRoll} colour={p.st.turn} onTap={p.onRoll} rollStyle={p.rollStyle} />
       {p.st.winner === null && <TurnGlow colour={p.st.turn} />}
       {p.st.seats.map((c) => (<pointLight key={c} position={[YARD_CENTER[c][0] * 1.2, 3, YARD_CENTER[c][1] * 1.2]} color={HEX[c]} intensity={c === p.st.turn ? 26 : 8} distance={10} />))}
-      {p.quality !== 'low' && <Sparkles count={60} scale={[22, 8, 22]} size={3} speed={0.4} color="#ff8a2a" position={[0, 4, 0]} />}
-      <OrbitControls makeDefault enablePan={false} minDistance={10} maxDistance={46} minPolarAngle={0.3} maxPolarAngle={1.35}
+      {p.quality !== 'low' && <><Sparkles count={50} scale={[24, 9, 24]} size={3} speed={0.4} color="#ff8a2a" position={[0, 4, 0]} /><Sparkles count={40} scale={[24, 9, 24]} size={3} speed={0.3} color="#9a7cff" position={[0, 5, 0]} /></>}
+      <OrbitControls makeDefault enabled={!p.lockView || p.idle} enablePan={false} minDistance={10} maxDistance={46} minPolarAngle={0.3} maxPolarAngle={1.35}
         enableDamping dampingFactor={0.08} autoRotate={p.idle} autoRotateSpeed={0.6} />
     </Canvas>
   );

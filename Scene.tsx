@@ -4,6 +4,7 @@ import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { PieceData, squareToXZ } from './game';
 import { PieceMesh } from './pieces';
+import { Backdrop } from './Backdrop';
 
 export interface SceneProps {
   pieces: PieceData[];
@@ -89,8 +90,8 @@ export default function Scene(p: SceneProps) {
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ position: 'absolute', inset: 0 }}
     >
-      <color attach="background" args={['#07080d']} />
-      <fog attach="fog" args={['#07080d', 16, 34]} />
+      <color attach="background" args={['#0b0820']} />
+      <Backdrop />
       <ambientLight intensity={0.9} />
       <hemisphereLight args={['#ffffff', '#443322', 0.7]} />
       <directionalLight
