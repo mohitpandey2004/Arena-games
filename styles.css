@@ -138,3 +138,7 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .cquick{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:none}
 .cquick button{flex:none;font-size:12px;padding:6px 10px;border-radius:14px;background:#1b1e2b;border:1px solid #333}
 .cform{display:flex;gap:8px}.cform .inp{flex:1}.cform .primary{width:80px}
+
+.timer{position:absolute;left:50%;top:max(146px,calc(env(safe-area-inset-top) + 134px));transform:translateX(-50%);padding:3px 12px;border-radius:999px;background:rgba(10,10,20,.75);border:2px solid #fff;color:#fff;font-weight:700;font-size:13px;z-index:5;backdrop-filter:blur(6px)}
+.timer.low{color:#ff5a4a;animation:tpulse .7s infinite}
+@keyframes tpulse{50%{transform:translateX(-50%) scale(1.12)}}

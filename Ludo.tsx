@@ -93,6 +93,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   };
   const doMove = async (piece: number) => {
     const cur = stRef.current;
+    if (!busyAuto.current) autoSeat.current = -1;
     if (cur.dice === null) return;
     const info = applyMove(cur, piece);
     if (!online) { adopt(info.state); return; }
@@ -117,6 +118,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   };
   const tapRoll = async () => {
     if (!canRoll) return;
+    autoSeat.current = -1;
     if (!online) { rollLocal(); return; }
     try { const s = await ludoRoll(roomCode!); adopt(s as LState); }
     catch (e: any) { flash(e.message || 'Roll failed'); resync(); }
@@ -143,6 +145,42 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     return () => { if (t) clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [st.seq, screen, waiting, mode]);
+
+
+  // ---- online turn timer (50s) ----
+  const TURN_SECS = 50;
+  const [left, setLeft] = useState(TURN_SECS);
+  const tStart = useRef(Date.now());
+  const autoSeat = useRef(-1);
+  const busyAuto = useRef(false);
+  useEffect(() => { tStart.current = Date.now(); setLeft(TURN_SECS); }, [st.seq, waiting, screen]);
+  useEffect(() => {
+    if (!online || screen !== 'game' || waiting || st.winner !== null) return;
+    const iv = setInterval(async () => {
+      const cur = stRef.current;
+      const el = (Date.now() - tStart.current) / 1000;
+      setLeft(Math.max(0, Math.ceil(TURN_SECS - el)));
+      const mine = cur.turn === meRef.current;
+      const others = cur.seats.filter((c) => c !== cur.turn).sort((a, b) => a - b);
+      const rank = mine ? 0 : others.indexOf(meRef.current);
+      if (!mine && rank < 0) return;
+      const due = mine ? TURN_SECS : TURN_SECS + 8 + 4 * rank;
+      const auto = autoSeat.current === cur.turn && el > 1.6 + (rollRef.current === 'roll' ? 1.2 : 0.4);
+      if ((el < due && !auto) || busyAuto.current || sent.current === cur.seq) return;
+      busyAuto.current = true;
+      try {
+        if (el >= due) autoSeat.current = cur.turn;
+        if (cur.dice === null) {
+          const r = await ludoRoll(roomCode!); adopt(r as LState);
+        } else if (mustPass(cur)) { await doPass(); }
+        else { await doMove(botPick(cur, legalMoves(cur, cur.dice))); }
+        if (el >= due && mine) flash('Time up — bot played for you');
+      } catch { resync(); }
+      busyAuto.current = false;
+    }, 500);
+    return () => clearInterval(iv);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [online, screen, waiting, st.winner, roomCode]);
 
   // online subscription
   useEffect(() => {
@@ -322,6 +360,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
         <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
       </div>
       <div className={'status' + (st.winner !== null ? ' end' : '')}>{status}</div>
+      {online && !waiting && st.winner === null && <div className={'timer' + (left <= 10 ? ' low' : '')} style={{ borderColor: HEX[st.turn] }}>⏱ {left}s</div>}
       <div className="chips">
         {st.seats.map((c) => (
           <div key={c} className={'chip' + (c === st.turn && st.winner === null ? ' on' : '') + (comms.speaking.includes(c) ? ' speak' : '')} style={{ borderColor: HEX[c] }}>
