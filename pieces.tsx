@@ -23,7 +23,7 @@ function knightShape() {
   return g;
 }
 
-function build(type: string): Part[] {
+export function build(type: string): Part[] {
   if (cache[type]) return cache[type];
   let parts: Part[] = [];
   const sph = (r: number) => new THREE.SphereGeometry(r, 20, 16);

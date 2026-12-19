@@ -5,6 +5,7 @@ import { FIRE_ARENA_URL } from './config';
 import { PieceData, PColor, applyMove, findKing, piecesFromChess } from './game';
 import { setSound, sfx } from './sound';
 import Ludo from './Ludo';
+import Hub from './Hub';
 import {
   Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, saveName, saveRoom, savedRoom, sendMove, supabase,
 } from './online';
@@ -23,12 +24,20 @@ export default function App() {
   const [sound, setSoundState] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const ludoParam = (new URLSearchParams(location.search).get('ludo') || '').toUpperCase().slice(0, 5);
-  const [ludoOpen, setLudoOpen] = useState(!!ludoParam || !!(() => { try { return localStorage.getItem('ag_lroom'); } catch { return null; } })());
+  const chessParam = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
+  const [view, setView] = useState<'hub' | 'chess' | 'ludo'>(() => {
+    try {
+      if (ludoParam || localStorage.getItem('ag_lroom')) return 'ludo';
+      if (chessParam || localStorage.getItem('ag_room')) return 'chess';
+    } catch { /* ignore */ }
+    return 'hub';
+  });
+  const [ludoCode, setLudoCode] = useState(ludoParam);
 
   // friend panel
-  const [friendOpen, setFriendOpen] = useState(() => !!new URLSearchParams(location.search).get('room'));
+  const [friendOpen, setFriendOpen] = useState(() => !!chessParam);
   const [name, setName] = useState(getName());
-  const [joinCode, setJoinCode] = useState((new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5));
+  const [joinCode, setJoinCode] = useState(chessParam);
   const [busy, setBusy] = useState(false);
   const [room, setRoom] = useState<Room | null>(null);
   const [roomCode, setRoomCode] = useState<string | null>(null);
@@ -310,22 +319,30 @@ export default function App() {
     />
   );
 
-  if (ludoOpen) {
-    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => setLudoOpen(false)} initialCode={ludoParam || undefined} />;
+  if (view === 'hub') {
+    return (
+      <Hub
+        quality={quality} sound={sound}
+        onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}
+        onSound={() => setSoundState(!sound)}
+        onOpen={(g) => { if (g === 'ludo') setLudoCode(''); setView(g); }}
+        onJoinCode={(g, code) => { if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
+      />
+    );
+  }
+
+  if (view === 'ludo') {
+    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setView('hub'); }} initialCode={ludoCode || undefined} />;
   }
 
   if (screen === 'menu') {
     return (
       <div className="app">
         {Scn}
-        <a className="back" href={FIRE_ARENA_URL}>← Fire Arena</a>
+        <button className="back" onClick={() => setView('hub')}>← All Games</button>
         <div className="menu">
-          <h1>ARENA <span>GAMES</span></h1>
-          <p className="sub">Play 3D games with friends & computer</p>
-          <div className="cards">
-            <div className="card active"><b>♞ Chess 3D</b><small>Computer or Friend</small></div>
-            <div className="card" onClick={() => setLudoOpen(true)}><b>🎲 Ludo 3D</b><small>Computer or Friend</small></div>
-          </div>
+          <h1>CHESS <span>3D</span></h1>
+          <p className="sub">Play the computer or a friend</p>
           <div className="panel">
             <label>Play as</label>
             <div className="seg">{([['w', 'White'], ['b', 'Black'], ['r', 'Random']] as const).map(([k, t]) => (

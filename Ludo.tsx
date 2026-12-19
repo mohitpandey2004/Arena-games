@@ -210,7 +210,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode }: Props)
     return (
       <div className="app">
         {scene}
-        <button className="back" onClick={onBack}>← Chess</button>
+        <button className="back" onClick={onBack}>← All Games</button>
         <div className="menu">
           <h1>LUDO <span>3D</span></h1>
           <p className="sub">Roll the dice, race your pieces home</p>

@@ -163,7 +163,7 @@ const PIPS: Record<number, [number, number][]> = {
   5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
   6: [[0.25, 0.22], [0.75, 0.22], [0.25, 0.5], [0.75, 0.5], [0.25, 0.78], [0.75, 0.78]],
 };
-function faceTex(n: number) {
+export function faceTex(n: number) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d')!;
   g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 128, 128);
