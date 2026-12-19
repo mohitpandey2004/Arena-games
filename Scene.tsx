@@ -14,7 +14,7 @@ export interface SceneProps {
   hint: { from: string; to: string } | null;
   onSquare: (sq: string) => void;
   viewFrom: 'w' | 'b';
-  quality: 'high' | 'low';
+  quality: 'high' | 'medium' | 'low';
   idle: boolean;
 }
 
@@ -82,16 +82,17 @@ export default function Scene(p: SceneProps) {
 
   return (
     <Canvas
-      key={p.viewFrom + p.quality}
+      key={p.viewFrom + p.quality + (p.idle ? 'm' : 'g')}
       shadows={high}
-      dpr={high ? [1, 1.75] : 1}
+      dpr={p.quality === 'low' ? [1, 1.5] : [1, 2.25]}
       camera={{ position: [0, 11.5, camZ * 1.25], fov: window.innerWidth < window.innerHeight ? 58 : 42 }}
-      gl={{ antialias: high, powerPreference: 'high-performance' }}
+      gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ position: 'absolute', inset: 0 }}
     >
       <color attach="background" args={['#07080d']} />
       <fog attach="fog" args={['#07080d', 16, 34]} />
-      <ambientLight intensity={0.75} />
+      <ambientLight intensity={0.9} />
+      <hemisphereLight args={['#ffffff', '#443322', 0.7]} />
       <directionalLight
         position={[6, 12, 5]} intensity={1.7} castShadow={high}
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7}
@@ -141,7 +142,7 @@ export default function Scene(p: SceneProps) {
           <PieceMesh key={pc.id} piece={pc} selected={p.selected === pc.square && !pc.dead} onPick={p.onSquare} castShadow={high} />
         ))}
 
-        {high && <Sparkles count={70} scale={[16, 7, 16]} size={3.2} speed={0.4} color="#ff8a2a" position={[0, 3, 0]} />}
+        {p.quality !== 'low' && <Sparkles count={70} scale={[16, 7, 16]} size={3.2} speed={0.4} color="#ff8a2a" position={[0, 3, 0]} />}
       </Suspense>
 
       <OrbitControls

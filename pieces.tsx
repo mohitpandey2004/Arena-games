@@ -70,7 +70,7 @@ function build(type: string): Part[] {
 }
 
 const WHITE = new THREE.Color('#f2e8d5');
-const BLACK = new THREE.Color('#23232d');
+const BLACK = new THREE.Color('#4a4a5c');
 
 interface Props {
   piece: PieceData;
@@ -87,8 +87,8 @@ export function PieceMesh({ piece, selected, onPick, castShadow }: Props) {
   const mat = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       color: piece.color === 'w' ? WHITE : BLACK,
-      metalness: piece.color === 'w' ? 0.15 : 0.55,
-      roughness: piece.color === 'w' ? 0.38 : 0.28,
+      metalness: piece.color === 'w' ? 0.1 : 0.3,
+      roughness: piece.color === 'w' ? 0.4 : 0.35,
       emissive: new THREE.Color('#ff6a00'),
       emissiveIntensity: 0,
     });

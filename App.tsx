@@ -13,7 +13,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>('menu');
   const [level, setLevel] = useState<Level>('medium');
   const [colorPick, setColorPick] = useState<'w' | 'b' | 'r'>('w');
-  const [quality, setQuality] = useState<'high' | 'low'>(() => (window.matchMedia('(max-width: 700px)').matches ? 'low' : 'high'));
+  const [quality, setQuality] = useState<'high' | 'medium' | 'low'>('medium');
   const [sound, setSoundState] = useState(true);
   const [soon, setSoon] = useState<string | null>(null);
 
@@ -125,26 +125,6 @@ export default function App() {
     if (m) play(m);
   };
 
-  const undo = () => {
-    if (thinking || history.length === 0) return;
-    const c = chess.current;
-    const n = c.turn() === me ? 2 : 1;
-    for (let i = 0; i < n && c.history().length; i++) c.undo();
-    // rebuild visual state from scratch
-    const replay = new Chess();
-    const base = piecesFromChess(replay);
-    let ps = base; const caps = { w: [] as string[], b: [] as string[] }; const hist: string[] = [];
-    let last: { from: string; to: string } | null = null;
-    for (const mv of c.history({ verbose: true })) {
-      const real = replay.move(mv.san);
-      ps = applyMove(ps, real); hist.push(real.san);
-      if (real.captured) caps[real.color].push(real.captured);
-      last = { from: real.from, to: real.to };
-    }
-    setPieces(ps); setHistory(hist); setCaptured(caps); setLastMove(last);
-    setHint(null); setSelected(null); setFen(c.fen()); setResigned(false);
-  };
-
   const getHint = async () => {
     if (over || thinking || turn !== me) return;
     const mv = await ask('hint');
@@ -197,7 +177,7 @@ export default function App() {
           <button className="primary" onClick={startGame}>▶ Play vs Computer</button>
           <button className="ghost" onClick={() => setSoon('Play with a friend (room code) is coming soon!')}>👥 Play with Friend — soon</button>
           <div className="row">
-            <button className="mini" onClick={() => setQuality(quality === 'high' ? 'low' : 'high')}>Graphics: {quality === 'high' ? 'High' : 'Low'}</button>
+            <button className="mini" onClick={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}>Graphics: {quality === 'high' ? 'High' : quality === 'medium' ? 'Medium' : 'Low'}</button>
             <button className="mini" onClick={() => setSoundState(!sound)}>Sound: {sound ? 'On' : 'Off'}</button>
           </div>
           {soon && <div className="toast" onClick={() => setSoon(null)}>{soon}</div>}
@@ -221,7 +201,6 @@ export default function App() {
       <div className="bottom">
         <div className="moves" ref={movesRef}>{history.map((s, i) => <span key={i}>{i % 2 === 0 ? `${i / 2 + 1}. ` : ''}{s}</span>)}</div>
         <div className="btns">
-          <button onClick={undo} disabled={thinking || history.length === 0}>↶ Undo</button>
           <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>
           <button onClick={() => !over && setResigned(true)} disabled={over}>🏳 Resign</button>
           <button className="hot" onClick={startGame}>New</button>
