@@ -15,6 +15,7 @@ export interface Room {
   black_name: string | null;
   winner: 'white' | 'black' | 'draw' | null;
   end_reason: string | null;
+  state?: unknown;
 }
 
 export function getToken(): string {
@@ -54,3 +55,29 @@ export async function sendMove(code: string, m: { from: string; to: string; prom
 export async function finishGame(code: string, winner: 'white' | 'black' | 'draw', reason: string) {
   await supabase.rpc('finish_game', { p_code: code, p_token: getToken(), p_winner: winner, p_reason: reason });
 }
+
+// ---------- Ludo ----------
+export async function ludoCreate(name: string) {
+  const { data, error } = await supabase.rpc('ludo_create_room', { p_token: getToken(), p_name: name });
+  if (error) throw new Error(error.message);
+  return data as { code: string; color: 'w' | 'b' };
+}
+export async function ludoJoin(code: string, name: string) {
+  const { data, error } = await supabase.rpc('ludo_join_room', { p_code: code, p_token: getToken(), p_name: name });
+  if (error) throw new Error(error.message);
+  return data as { code: string; color: 'w' | 'b' };
+}
+export async function ludoRoll(code: string) {
+  const { data, error } = await supabase.rpc('ludo_roll', { p_code: code, p_token: getToken() });
+  if (error) throw new Error(error.message);
+  return data as any;
+}
+export async function ludoCommit(code: string, state: unknown) {
+  const { data, error } = await supabase.rpc('ludo_commit', { p_code: code, p_token: getToken(), p_state: state });
+  if (error) throw new Error(error.message);
+  return data as any;
+}
+export const saveLudoRoom = (code: string | null) => {
+  try { code ? localStorage.setItem('ag_lroom', code) : localStorage.removeItem('ag_lroom'); } catch { /* ignore */ }
+};
+export const savedLudoRoom = () => { try { return localStorage.getItem('ag_lroom'); } catch { return null; } };

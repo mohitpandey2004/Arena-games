@@ -4,6 +4,7 @@ import Scene from './Scene';
 import { FIRE_ARENA_URL } from './config';
 import { PieceData, PColor, applyMove, findKing, piecesFromChess } from './game';
 import { setSound, sfx } from './sound';
+import Ludo from './Ludo';
 import {
   Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, saveName, saveRoom, savedRoom, sendMove, supabase,
 } from './online';
@@ -21,6 +22,8 @@ export default function App() {
   const [quality, setQuality] = useState<'high' | 'medium' | 'low'>('medium');
   const [sound, setSoundState] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const ludoParam = (new URLSearchParams(location.search).get('ludo') || '').toUpperCase().slice(0, 5);
+  const [ludoOpen, setLudoOpen] = useState(!!ludoParam || !!(() => { try { return localStorage.getItem('ag_lroom'); } catch { return null; } })());
 
   // friend panel
   const [friendOpen, setFriendOpen] = useState(() => !!new URLSearchParams(location.search).get('room'));
@@ -307,6 +310,10 @@ export default function App() {
     />
   );
 
+  if (ludoOpen) {
+    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => setLudoOpen(false)} initialCode={ludoParam || undefined} />;
+  }
+
   if (screen === 'menu') {
     return (
       <div className="app">
@@ -317,7 +324,7 @@ export default function App() {
           <p className="sub">Play 3D games with friends & computer</p>
           <div className="cards">
             <div className="card active"><b>♞ Chess 3D</b><small>Computer or Friend</small></div>
-            <div className="card dim" onClick={() => flash('Ludo 3D is coming soon!')}><b>🎲 Ludo 3D</b><small>Coming soon</small></div>
+            <div className="card" onClick={() => setLudoOpen(true)}><b>🎲 Ludo 3D</b><small>Computer or Friend</small></div>
           </div>
           <div className="panel">
             <label>Play as</label>

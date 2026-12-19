@@ -51,3 +51,9 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .roomtag{position:absolute;top:max(104px,calc(env(safe-area-inset-top) + 92px));right:12px;font-size:12px;color:#99a;background:rgba(20,22,32,.8);padding:4px 10px;border-radius:10px;z-index:5}
 .toast{left:50%;transform:translateX(-50%);z-index:20;white-space:nowrap;position:absolute}
 .toast{top:90px;background:#ff6a00;padding:10px 16px;border-radius:10px;font-size:14px}
+.chips{position:absolute;top:max(104px,calc(env(safe-area-inset-top) + 92px));left:10px;right:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;z-index:5;pointer-events:none}
+.chip{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:14px;background:rgba(20,22,32,.85);border:2px solid #333;font-size:12px;opacity:.75}
+.chip.on{opacity:1;background:rgba(40,44,60,.95);transform:scale(1.06)}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip b{color:#ffb347}
+.btns .big{font-size:17px;padding:14px 4px;flex:2}
