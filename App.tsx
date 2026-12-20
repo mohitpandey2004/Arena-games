@@ -7,7 +7,7 @@ import { setSound, sfx } from './sound';
 import Ludo from './Ludo';
 import Hub from './Hub';
 import {
-  Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, saveName, saveRoom, savedRoom, sendMove, supabase,
+  Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, rematch, saveName, saveRoom, savedRoom, sendMove, supabase,
 } from './online';
 
 type Level = 'easy' | 'medium' | 'hard';
@@ -121,6 +121,7 @@ export default function App() {
     const c = chess.current;
     const have = c.history().length;
     const list = r.moves || [];
+    if (list.length < have || (list.length === 0 && have > 0)) { rebuild(list); return; }
     if (list.length <= have) return;
     for (let i = have; i < list.length; i++) {
       const mv = list[i];
@@ -426,6 +427,7 @@ export default function App() {
         <div className="btns">
           {!online && <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>}
           <button onClick={resign} disabled={over || waiting}>🏳 Resign</button>
+          {online && over && <button className="hot" onClick={async () => { try { await rematch(roomCode!); const r = await fetchRoom(roomCode!); if (r) { rebuild(r.moves || []); setRoom(r); } } catch (e: any) { flash(e.message || 'Rematch failed'); } }}>🔁 Rematch</button>}
           {online ? <button className="hot" onClick={() => { if (confirm('Leave this game for good?')) leaveRoom(true); }}>Leave</button> : <button className="hot" onClick={startGame}>New</button>}
         </div>
       </div>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import LudoScene from './LudoScene';
 import { FIRE_ARENA_URL } from './config';
 import { COLORS, HEX, LState, applyMove, botPick, initState, legalMoves, mustPass, passTurn } from './ludoEngine';
-import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
+import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, rematch, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
 import { sfx } from './sound';
 import { useComms } from './comms';
 
@@ -194,7 +194,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
       setRoom(r);
       const ns = r.state as unknown as LState | null;
       if (!ns) return;
-      if (JSON.stringify(ns.seats) !== JSON.stringify(stRef.current.seats)) reset(ns); else adopt(ns);
+      if (JSON.stringify(ns.seats) !== JSON.stringify(stRef.current.seats) || (stRef.current.winner !== null && ns.winner === null)) { reset(ns); sent.current = -1; autoSeat.current = -1; if (ns.dice) setShown(ns.dice); } else adopt(ns);
     };
     const pull = async () => { const r = await fetchRoom(roomCode); if (alive && r) take(r); };
     const ch = supabase.channel('ludo-' + roomCode)
@@ -418,6 +418,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
         <div className="btns">
           <button className="hot big" disabled={!canRoll} onClick={tapRoll}>🎲 Roll</button>
           <button onClick={() => setSettings(true)}>⚙</button>
+          {online && st.winner !== null && <button className="hot" onClick={async () => { try { await rematch(roomCode!); const rr = await fetchRoom(roomCode!); if (rr?.state) { reset(rr.state as unknown as LState); sent.current = -1; autoSeat.current = -1; setRoom(rr); } } catch (e: any) { flash(e.message || 'Rematch failed'); } }}>🔁 Rematch</button>}
           {online ? <button onClick={() => { if (confirm('Leave this game for good?')) leave(true); }}>Leave</button> : <button onClick={startCpu}>New game</button>}
         </div>
       </div>

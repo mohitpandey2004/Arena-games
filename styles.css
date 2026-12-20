@@ -148,3 +148,16 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 @keyframes tpulse2{50%{box-shadow:0 0 18px #ff7a1a}}
 
 .ghost.danger{border-color:#ff5a4a;color:#ff8b7e;margin-top:6px}
+
+.lbbtn{display:block;margin:6px auto 0;padding:9px 20px;border-radius:999px;border:1px solid rgba(255,190,60,.7);background:linear-gradient(135deg,rgba(255,170,30,.28),rgba(255,90,30,.22));color:#ffd98a;font-weight:700;font-size:14px;position:relative;z-index:3}
+.lb .seg{margin:6px 0}
+.lbl-list{max-height:48vh;overflow:auto;margin:8px 0;text-align:left}
+.lb-row{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:6px;font-size:14px}
+.lb-row.me{background:rgba(255,122,26,.22);border:1px solid #ff7a1a}
+.lb-pos{width:30px;text-align:center;font-weight:800}
+.lb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.lb-w{font-weight:800;color:#ffd23a}
+.lb-g{color:#aab;min-width:62px;text-align:right}
+.lb small{font-size:10px;opacity:.7;font-weight:500}
+.lb-empty{padding:24px 8px;text-align:center;color:#aab;font-size:14px}
+.lb .seg button{font-size:14px!important;padding:9px 6px!important}

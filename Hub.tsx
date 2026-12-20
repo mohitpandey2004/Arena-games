@@ -4,6 +4,7 @@ import { GAMES, GameDef } from './games';
 import { FIRE_ARENA_URL } from './config';
 import { fetchRoom } from './online';
 import { LOGO } from './logo';
+import Leaderboard from './Leaderboard';
 
 interface Props {
   quality: 'high' | 'medium' | 'low';
@@ -17,6 +18,7 @@ interface Props {
 export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoinCode }: Props) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [board, setBoard] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
@@ -43,6 +45,9 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
           </div>
           <a className="pill" href={FIRE_ARENA_URL}>← Fire Arena</a>
         </header>
+
+        <button className="lbbtn" onClick={() => setBoard(true)}>🏆 Leaderboard</button>
+        {board && <Leaderboard onClose={() => setBoard(false)} />}
 
         <div className="hub-hero">
           <h2>Pick a game</h2>

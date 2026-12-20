@@ -87,3 +87,15 @@ export const saveLudoRoom = (code: string | null) => {
   try { code ? localStorage.setItem('ag_lroom', code) : localStorage.removeItem('ag_lroom'); } catch { /* ignore */ }
 };
 export const savedLudoRoom = () => { try { return localStorage.getItem('ag_lroom'); } catch { return null; } };
+
+// ---------- Rematch + Leaderboard ----------
+export async function rematch(code: string) {
+  const { error } = await supabase.rpc('rematch_room', { p_code: code, p_token: getToken() });
+  if (error) throw new Error(error.message);
+}
+export interface LbRow { pos: number; name: string; wins: number; games: number; is_me: boolean }
+export async function getLeaderboard(game: 'chess' | 'ludo', period: 'week' | 'all'): Promise<LbRow[]> {
+  const { data, error } = await supabase.rpc('get_leaderboard', { p_game: game, p_period: period, p_token: getToken() });
+  if (error) throw new Error(error.message);
+  return (data || []) as LbRow[];
+}
