@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -81,9 +81,15 @@ export default function Scene(p: SceneProps) {
   }, []);
   const camZ = p.viewFrom === 'w' ? 9.5 : -9.5;
 
+  const [ck, setCk] = useState(0);
   return (
     <Canvas
-      key={p.viewFrom + p.quality + (p.idle ? 'm' : 'g')}
+      key={p.viewFrom + p.quality + (p.idle ? 'm' : 'g') + ck}
+      onCreated={({ gl }) => {
+        const el = gl.domElement;
+        el.addEventListener('webglcontextlost', (e) => e.preventDefault());
+        el.addEventListener('webglcontextrestored', () => setCk((k) => k + 1));
+      }}
       shadows={high}
       dpr={p.quality === 'low' ? [1, 1.5] : [1, 2.25]}
       camera={{ position: [0, 11.5, camZ * 1.25], fov: window.innerWidth < window.innerHeight ? 58 : 42 }}

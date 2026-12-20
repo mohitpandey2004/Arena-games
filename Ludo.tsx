@@ -449,6 +449,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
             <button className="primary sm" onClick={async () => { try { await ludoStart(roomCode); await resync(); } catch (e: any) { flash(e.message); } }}>▶ Start now</button>
           )}
           <p className="sub">Game starts when everyone joins{me === 0 ? ', or tap Start now' : ''}.</p>
+          <button className="ghost danger" onClick={() => leave(true)}>✕ Cancel room</button>
         </div></div>
       )}
       {settingsSheet}

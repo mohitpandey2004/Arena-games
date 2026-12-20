@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
@@ -299,9 +299,7 @@ export function faceTex(n: number) {
 }
 
 const diceGeo = new RoundedBoxGeometry(1, 1, 1, 6, 0.2);
-const diceCache = new Map<number, THREE.MeshPhysicalMaterial[]>();
 function diceMats(colour: number) {
-  const hit = diceCache.get(colour); if (hit) return hit;
   const mats = [3, 4, 1, 6, 2, 5].map((n) => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const g = c.getContext('2d')!;
@@ -316,12 +314,13 @@ function diceMats(colour: number) {
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
     return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2 });
   });
-  diceCache.set(colour, mats); return mats;
+  return mats;
 }
 
 function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: number; nonce: number; active: boolean; colour: number; onTap: () => void; rollStyle: 'roll' | 'stable' }) {
   const ref = useRef<THREE.Group>(null);
   const mats = useMemo(() => diceMats(colour), [colour]);
+  useEffect(() => () => mats.forEach((m) => { m.map?.dispose(); m.dispose(); }), [mats]);
   const anim = useRef({ t: 1, spin: new THREE.Vector3(), last: nonce, pop: 1, b: 1 });
   const shade = useRef<THREE.Mesh>(null);
   const target = useMemo(() => new THREE.Quaternion().setFromEuler(FACE_NORMALS[value] || FACE_NORMALS[1]), [value]);
@@ -374,6 +373,7 @@ export interface LudoSceneProps {
 }
 
 export default function LudoScene(p: LudoSceneProps) {
+  const [ck, setCk] = useState(0); // bumped when the GPU context is restored -> clean remount, no black textures
   const high = p.quality === 'high';
   // offsets for stacked pieces
   const offsets = useMemo(() => {
@@ -397,7 +397,12 @@ export default function LudoScene(p: LudoSceneProps) {
   const cam: [number, number, number] = [Math.sin(ang) * d, h, Math.cos(ang) * d];
   return (
     <Canvas
-      key={`${p.myColour}-${p.quality}-${p.idle ? 'm' : 'g'}-${p.lockView ? 'L' : 'F'}`}
+      key={`${p.myColour}-${p.quality}-${p.idle ? 'm' : 'g'}-${p.lockView ? 'L' : 'F'}-${ck}`}
+      onCreated={({ gl }) => {
+        const el = gl.domElement;
+        el.addEventListener('webglcontextlost', (e) => e.preventDefault());
+        el.addEventListener('webglcontextrestored', () => setCk((k) => k + 1));
+      }}
       shadows={high}
       dpr={p.quality === 'low' ? [1, 1.5] : [1, 2.25]}
       camera={{ position: cam, fov: portrait ? 58 : 40 }}
