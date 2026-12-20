@@ -189,3 +189,16 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 
 .ghost.watch{width:auto;padding:0 14px;margin:0;white-space:nowrap}
 .spec-tag{position:absolute;left:50%;transform:translateX(-50%);top:max(150px,calc(env(safe-area-inset-top) + 138px));background:rgba(20,22,32,.85);border:1px solid #6a8cff;color:#b9c8ff;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;z-index:5}
+
+.dock button{max-width:25%!important;font-size:10px!important}
+.dock button span{position:relative}
+.dot{position:absolute;top:-4px;right:-10px;background:#ff3b30;color:#fff;border-radius:999px;font-size:10px;min-width:16px;height:16px;line-height:16px;text-align:center;padding:0 3px}
+.mycode{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:14px;background:rgba(255,122,26,.15);border:1px dashed #ff7a1a}
+.mycode b{font-size:30px;letter-spacing:6px;color:#ffb066}
+.mycode small,.mycode em{font-size:11px;opacity:.7;font-style:normal}
+.frow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.06);font-size:14px}
+.frow span{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invites{display:flex;flex-direction:column;gap:6px;position:relative;z-index:6;margin-top:4px}
+.invite{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,rgba(255,122,26,.4),rgba(255,60,30,.3));border:1px solid #ff7a1a;font-size:13px}
+.invite span{flex:1}
+.mini.hot{background:#ff7a1a;color:#fff}

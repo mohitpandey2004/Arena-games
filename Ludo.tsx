@@ -4,6 +4,7 @@ import { FIRE_ARENA_URL } from './config';
 import { COLORS, HEX, LState, applyMove, botPick, initState, legalMoves, mustPass, passTurn } from './ludoEngine';
 import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, rematch, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
 import ThemePicker from './ThemePicker';
+import InviteSheet from './InviteSheet';
 import { sfx } from './sound';
 import { useComms } from './comms';
 
@@ -22,6 +23,7 @@ const darker = (h: string) => {
 
 export default function Ludo({ quality, onQuality, onBack, initialCode, watchCode, sound, onSound }: Props) {
   const [spectator, setSpectator] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [screen, setScreen] = useState<'menu' | 'game'>('menu');
   const [mode, setMode] = useState<'cpu' | 'online'>('cpu');
   const [tab, setTab] = useState<'cpu' | 'friends'>(initialCode ? 'friends' : 'cpu');
@@ -463,6 +465,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
           <div className="bigcode">{roomCode}</div>
           <button className="primary sm" onClick={share}>📤 Share link</button>
           <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(roomCode); flash('Code copied!'); } catch { /* */ } }}>Copy code</button>
+          <button className="ghost" onClick={() => setInviteOpen(true)}>👥 Invite a friend</button>
           <p className="sub">Joined {Object.keys(room?.names || {}).length}/{room?.max_players || 2}: {Object.values(room?.names || {}).join(', ')}</p>
           {me === 0 && Object.keys(room?.names || {}).length >= 2 && (
             <button className="primary sm" onClick={async () => { try { await ludoStart(roomCode); await resync(); } catch (e: any) { flash(e.message); } }}>▶ Start now</button>
@@ -471,6 +474,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
           <button className="ghost danger" onClick={() => leave(true)}>✕ Cancel room</button>
         </div></div>
       )}
+      {inviteOpen && roomCode && <InviteSheet game="ludo" code={roomCode} onClose={() => setInviteOpen(false)} />}
       {settingsSheet}
       {(toast || comms.voiceError) && <div className="toast">{toast || comms.voiceError}</div>}
     </div>

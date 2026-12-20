@@ -1,4 +1,5 @@
 import ThemePicker from './ThemePicker';
+import InviteSheet from './InviteSheet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, Move } from 'chess.js';
 import Scene from './Scene';
@@ -40,6 +41,7 @@ export default function App() {
   const [name, setName] = useState(getName());
   const [joinCode, setJoinCode] = useState(chessParam);
   const [spectator, setSpectator] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const [watchChess, setWatchChess] = useState('');
   const [ludoWatch, setLudoWatch] = useState('');
   const [busy, setBusy] = useState(false);
@@ -467,9 +469,11 @@ export default function App() {
           <div className="bigcode">{roomCode}</div>
           <button className="primary sm" onClick={share}>📤 Share link</button>
           <button className="ghost" onClick={copyCode}>Copy code</button>
+          <button className="ghost" onClick={() => setInviteOpen(true)}>👥 Invite a friend</button>
           <p className="sub">Waiting for friend to join…</p>
         </div></div>
       )}
+      {inviteOpen && roomCode && <InviteSheet game="chess" code={roomCode} onClose={() => setInviteOpen(false)} />}
       {promo && (
         <div className="modal"><div className="box"><p>Promote to</p>
           <div className="seg">{(['q', 'r', 'b', 'n'] as const).map((t) => <button key={t} onClick={() => choosePromo(t)}>{SYM[t]}</button>)}</div>

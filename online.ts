@@ -131,3 +131,26 @@ export async function acctLogout() {
   const s = getSession(); setSession(null);
   if (s) await supabase.rpc('acct_logout', { p_session: s });
 }
+
+export interface MyStats { games: number; wins: number; ludo_games: number; ludo_wins: number; chess_games: number; chess_wins: number; streak: number; best_streak: number; win_streak: number; badges: string[] }
+export async function getMyStats(): Promise<MyStats | null> {
+  const { data, error } = await supabase.rpc('get_my_stats', { p_session: getSession() });
+  if (error || !data) return null;
+  return data as MyStats;
+}
+
+// ---------- Friends + invites (logged-in players only) ----------
+export interface FriendRow { id: string; name: string; kind: 'friend' | 'incoming' | 'outgoing' }
+export interface InviteRow { id: number; from_name: string; game: 'chess' | 'ludo'; room_code: string }
+const rpc = async (fn: string, args: Record<string, unknown>) => {
+  const { data, error } = await supabase.rpc(fn, { p_session: getSession(), ...args });
+  if (error) throw new Error(error.message);
+  return data;
+};
+export const friendCode = async () => (await rpc('friend_code', {})) as string;
+export const friendAdd = async (code: string) => (await rpc('friend_add', { p_code: code })) as string;
+export const friendsList = async () => ((await rpc('friends_list', {})) || []) as FriendRow[];
+export const friendRespond = async (id: string, accept: boolean) => { await rpc('friend_respond', { p_other: id, p_accept: accept }); };
+export const inviteSend = async (friend: string, game: 'chess' | 'ludo', room: string) => { await rpc('invite_send', { p_friend: friend, p_game: game, p_room: room }); };
+export const invitesGet = async () => ((await rpc('invites_get', {})) || []) as InviteRow[];
+export const inviteDismiss = async (id: number) => { await rpc('invite_dismiss', { p_id: id }); };
