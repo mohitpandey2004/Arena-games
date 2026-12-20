@@ -5,6 +5,7 @@ import { COLORS, HEX, LState, applyMove, botPick, initState, legalMoves, mustPas
 import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, rematch, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
 import ThemePicker from './ThemePicker';
 import InviteSheet from './InviteSheet';
+import CosmeticsPicker from './CosmeticsPicker';
 import { sfx } from './sound';
 import { useComms } from './comms';
 
@@ -334,6 +335,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
         </div>
         <label className="lbl">Board theme</label>
         <ThemePicker />
+        <CosmeticsPicker />
         <label className="lbl">Dice animation</label>
         <div className="seg">
           <button className={rollStyle === 'roll' ? 'on' : ''} onClick={() => setDice('roll')}>🎲 Rolling</button>

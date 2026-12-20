@@ -30,9 +30,9 @@ export default function Leaderboard({ loggedIn, onLogin }: { loggedIn: boolean; 
         {err && <div className="lb-empty">Could not load. Try again.</div>}
         {rows && rows.length === 0 && <div className="lb-empty">No ranked games yet.<br />Be the first — play online with a friend!</div>}
         {rows && rows.map((r, i) => (
-          <div key={i} className={'lb-row' + (r.is_me ? ' me' : '')}>
+          <div key={i} className={'lb-row' + (r.is_me ? ' me' : '') + (r.level >= 30 ? ' lv30' : r.level >= 15 ? ' lv15' : r.level >= 7 ? ' lv7' : '')}>
             <span className="lb-pos">{medal(r.pos)}</span>
-            <span className="lb-name">{r.name}{r.is_me ? ' (you)' : ''} <em className="lv">Lv {r.level}</em></span>
+            <span className="lb-name">{r.level >= 30 ? '👑 ' : ''}{r.name}{r.is_me ? ' (you)' : ''} <em className="lv">Lv {r.level}</em></span>
             <span className="lb-w">{r.wins} <small>wins</small></span>
             <span className="lb-g">{r.games} <small>played</small></span>
           </div>))}

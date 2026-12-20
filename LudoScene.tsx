@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { sfx } from './sound';
 import { useTheme } from './themes';
+import { DiceSkin, PawnStyle, useCosmetics } from './cosmetics';
 import { Backdrop, Podium } from './Backdrop';
 import { HEX, LState, RING, SAFE, YARD_CENTER, cellXZ } from './ludoEngine';
 
@@ -168,7 +169,12 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows, dice }: Pa
   const wave = useRef<THREE.Mesh>(null);
   const dest = useRef<THREE.Mesh>(null);
   const st = useRef({ prev: pos, init: false, queue: [] as THREE.Vector3[], from: new THREE.Vector3(), t: 1, dur: 0.18, hop: 0.35, cur: new THREE.Vector3(), kill: false, wv: 1, wcol: '#ffffff', wbig: 1, sq: 1 });
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: HEX[colour], roughness: 0.22, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, emissive: HEX[colour], emissiveIntensity: 0 }), [colour]);
+  const cos = useCosmetics();
+  const crystal = cos.pawn === 'crystal';
+  const trail = useRef<THREE.Object3D>(null);
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial(crystal
+    ? { color: HEX[colour], roughness: 0.05, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.74, emissive: HEX[colour], emissiveIntensity: 0.25 }
+    : { color: HEX[colour], roughness: 0.22, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, emissive: HEX[colour], emissiveIntensity: 0 }), [colour, crystal]);
   const waveMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
   useEffect(() => () => { mat.dispose(); waveMat.dispose(); }, [mat, waveMat]);
 
@@ -229,7 +235,9 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows, dice }: Pa
       const k = flying || Math.abs(s.sq - 1) > 0.01 ? s.sq : 1;
       b.scale.set(1.05 / Math.sqrt(k), 1.05 * k, 1.05 / Math.sqrt(k));
     }
-    mat.emissiveIntensity += (((s.kill ? 1.3 : movable ? 0.55 : 0)) - mat.emissiveIntensity) * Math.min(1, dt * 10);
+    const baseE = crystal ? 0.25 : 0;
+    mat.emissiveIntensity += (((s.kill ? 1.3 : movable ? 0.55 : baseE)) - mat.emissiveIntensity) * Math.min(1, dt * 10);
+    if (trail.current) trail.current.visible = flying;
     if (ring.current) ring.current.visible = movable;
     if (shadow.current) { shadow.current.position.y = 0.135 - gr.position.y; const k = Math.max(0.4, 1 - (gr.position.y - 0.12) * 0.4); shadow.current.scale.setScalar(k); }
     // landing / kill shock-wave
@@ -268,6 +276,7 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows, dice }: Pa
         <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
           <circleGeometry args={[0.36, 20]} /><meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
         </mesh>
+        {cos.trail && shadows !== undefined && <Sparkles ref={trail as any} count={10} scale={[1.2, 1.4, 1.2]} size={6} speed={1.8} color={HEX[colour]} position={[0, 0.6, 0]} />}
         <group ref={body} scale={1.05}>
           <mesh geometry={pawnGeo} material={mat} castShadow={shadows} />
           <mesh geometry={headGeo} material={mat} position={[0, 0.78, 0]} castShadow={shadows} />
@@ -301,27 +310,31 @@ export function faceTex(n: number) {
 }
 
 const diceGeo = new RoundedBoxGeometry(1, 1, 1, 6, 0.2);
-function diceMats(colour: number) {
+function diceMats(colour: number, skin: DiceSkin = 'default') {
   const mats = [3, 4, 1, 6, 2, 5].map((n) => {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const g = c.getContext('2d')!;
     const grd = g.createRadialGradient(128, 110, 20, 128, 128, 190);
-    grd.addColorStop(0, '#' + new THREE.Color(HEX[colour]).multiplyScalar(0.8).getHexString()); grd.addColorStop(1, '#' + new THREE.Color(HEX[colour]).multiplyScalar(0.38).getHexString());
+    if (skin === 'gold') { grd.addColorStop(0, '#ffe08a'); grd.addColorStop(1, '#a8740a'); }
+    else if (skin === 'fire') { grd.addColorStop(0, '#ff8a1a'); grd.addColorStop(1, '#8c1200'); }
+    else { grd.addColorStop(0, '#' + new THREE.Color(HEX[colour]).multiplyScalar(0.8).getHexString()); grd.addColorStop(1, '#' + new THREE.Color(HEX[colour]).multiplyScalar(0.38).getHexString()); }
     g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
     for (const [x, y] of PIPS[n]) {
       g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 8; g.shadowOffsetY = 3;
-      g.fillStyle = n === 1 ? '#ffe08a' : '#ffffff';
+      g.fillStyle = skin === 'gold' ? '#3a2600' : skin === 'fire' ? '#fff2c0' : n === 1 ? '#ffe08a' : '#ffffff';
       g.beginPath(); g.arc(x * 256, y * 256, n === 1 ? 42 : 30, 0, Math.PI * 2); g.fill();
     }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
-    return new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.35, metalness: 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2 });
+    return new THREE.MeshPhysicalMaterial({ map: t, roughness: skin === 'gold' ? 0.22 : 0.35, metalness: skin === 'gold' ? 0.55 : 0.05, clearcoat: 0.5, clearcoatRoughness: 0.2,
+      ...(skin === 'fire' ? { emissive: new THREE.Color('#ff4500'), emissiveMap: t, emissiveIntensity: 0.55 } : {}) });
   });
   return mats;
 }
 
 function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: number; nonce: number; active: boolean; colour: number; onTap: () => void; rollStyle: 'roll' | 'stable' }) {
   const ref = useRef<THREE.Group>(null);
-  const mats = useMemo(() => diceMats(colour), [colour]);
+  const skin = useCosmetics().dice;
+  const mats = useMemo(() => diceMats(colour, skin), [colour, skin]);
   useEffect(() => () => mats.forEach((m) => { m.map?.dispose(); m.dispose(); }), [mats]);
   const anim = useRef({ t: 1, spin: new THREE.Vector3(), last: nonce, pop: 1, b: 1 });
   const shade = useRef<THREE.Mesh>(null);
@@ -362,6 +375,10 @@ function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: numbe
       <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.0, 1.25, 48]} /><meshBasicMaterial color={HEX[colour]} transparent opacity={active ? 0.95 : 0.4} />
       </mesh>
+      {skin === 'fire' && <>
+        <Sparkles count={26} scale={[2.6, 2.6, 2.6]} size={7} speed={1.6} color="#ff6a1a" position={[0, 2.2, 0]} noise={[0, 2, 0]} />
+        <pointLight position={[0, 2.6, 0]} color="#ff5a1a" intensity={14} distance={8} />
+      </>}
       <group ref={ref} position={[0, 1.8, 0]} scale={1.5} onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onTap(); }}>
         <mesh geometry={diceGeo} material={mats} castShadow />
       </group>

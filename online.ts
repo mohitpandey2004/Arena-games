@@ -1,5 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from './config';
+import { refreshCosmetics } from './cosmetics';
+import { refreshTheme } from './themes';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -138,6 +140,7 @@ export async function getMyStats(): Promise<MyStats | null> {
   if (error || !data) return null;
   const st = data as MyStats;
   try { localStorage.setItem('ag_level', String(st.level || 1)); } catch { /* ignore */ }
+  refreshCosmetics(); refreshTheme();
   return st;
 }
 

@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { levelTitle } from './themes';
 import { Acct, MyStats, acctLogout, acctSetName, faLogin, getMyStats, saveName } from './online';
 
+const REWARDS: [number, string][] = [
+  [3, '💠 Neon theme'], [5, '🪵 Wooden theme + 🟡 Golden dice'], [7, '✨ Golden name on the leaderboard'],
+  [10, '👑 Royal theme + ✨ sparkle trail'], [15, '💎 Crystal pawns + Elite frame'], [20, '🔥 Fire dice'], [30, '👑 Legend crown + rainbow name'],
+];
 const BADGES: Record<string, [string, string, string]> = {
   first_win: ['🥇', 'First Win', 'Win your first online match'],
   wins_10: ['🏅', '10 Wins', 'Win 10 online matches'],
@@ -71,6 +75,11 @@ export default function Profile({ acct, onAcct }: Props) {
           <div className="xpbar"><i style={{ width: Math.min(100, Math.round(((stats.xp - stats.level_start) / Math.max(1, stats.level_next - stats.level_start)) * 100)) + '%' }} /></div>
           <small>{stats.xp - stats.level_start} / {stats.level_next - stats.level_start} XP to Level {stats.level + 1}</small>
           <small className="xphelp">+10 XP per online match · +20 for a win · +20 first match of the day</small>
+        </div>
+        <div className="lbl">Level rewards</div>
+        <div className="rewards">
+          {REWARDS.map(([lv, txt]) => (
+            <div key={lv} className={'reward' + (stats.level >= lv ? ' got' : '')}><b>Lv {lv}</b><span>{txt}</span><em>{stats.level >= lv ? '✓' : '🔒'}</em></div>))}
         </div>
         <div className="statgrid">
           <div><b>{stats.streak}🔥</b><small>day streak</small></div>
