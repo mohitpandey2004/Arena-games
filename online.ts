@@ -95,7 +95,39 @@ export async function rematch(code: string) {
 }
 export interface LbRow { pos: number; name: string; wins: number; games: number; is_me: boolean }
 export async function getLeaderboard(game: 'chess' | 'ludo', period: 'week' | 'all'): Promise<LbRow[]> {
-  const { data, error } = await supabase.rpc('get_leaderboard', { p_game: game, p_period: period, p_token: getToken() });
+  const { data, error } = await supabase.rpc('get_leaderboard', { p_game: game, p_period: period, p_session: getSession() });
   if (error) throw new Error(error.message);
   return (data || []) as LbRow[];
+}
+
+// ---------- Account (Fire Arena login, checked once by our server; session kept on this phone) ----------
+export const getSession = (): string => { try { return localStorage.getItem('ag_session') || ''; } catch { return ''; } };
+const setSession = (s: string | null) => { try { if (s) localStorage.setItem('ag_session', s); else localStorage.removeItem('ag_session'); } catch { /* ignore */ } };
+export interface Acct { name: string | null }
+export async function acctMe(): Promise<Acct | null> {
+  const s = getSession(); if (!s) return null;
+  const { data, error } = await supabase.rpc('acct_me', { p_session: s });
+  if (error) return undefined as unknown as null; // network problem: keep session, state unknown
+  if (!data) { setSession(null); return null; }
+  supabase.rpc('acct_link_device', { p_session: s, p_device: getToken() }).then(() => {});
+  return data as Acct;
+}
+export async function faLogin(email: string, password: string): Promise<Acct> {
+  const { data, error } = await supabase.functions.invoke('fa-login', { body: { email, password, device: getToken() } });
+  if (error) {
+    let msg = 'Login failed. Try again.';
+    try { const j = await (error as any).context.json(); if (j?.error) msg = j.error; } catch { /* ignore */ }
+    throw new Error(msg);
+  }
+  setSession((data as any).session);
+  return { name: (data as any).name ?? null };
+}
+export async function acctSetName(name: string): Promise<string> {
+  const { data, error } = await supabase.rpc('acct_set_name', { p_session: getSession(), p_name: name });
+  if (error) throw new Error(error.message);
+  return (data as any).name as string;
+}
+export async function acctLogout() {
+  const s = getSession(); setSession(null);
+  if (s) await supabase.rpc('acct_logout', { p_session: s });
 }

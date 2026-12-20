@@ -161,3 +161,14 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .lb small{font-size:10px;opacity:.7;font-weight:500}
 .lb-empty{padding:24px 8px;text-align:center;color:#aab;font-size:14px}
 .lb .seg button{font-size:14px!important;padding:9px 6px!important}
+
+.hub-scroll{padding-bottom:calc(84px + env(safe-area-inset-bottom))!important}
+.dock{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:4px;padding:6px;border-radius:22px;background:rgba(14,16,28,.92);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(12px);z-index:20}
+.dock button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:16px;border:0;background:transparent;color:#9aa;font-size:11px;font-weight:600;max-width:33%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dock button span{font-size:20px}
+.dock button.on{background:linear-gradient(135deg,rgba(255,122,26,.3),rgba(255,70,30,.25));color:#ffd9a8}
+.panel-box{margin-top:6px;padding:16px;border-radius:20px;background:rgba(14,16,28,.82);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:10px;backdrop-filter:blur(8px);position:relative;z-index:3}
+.panel-box h3{margin:0;font-size:20px}
+.panel-box .sub.small{font-size:11px;opacity:.7}
+.panel-box .err{color:#ff7a6a;font-size:13px}
+.panel-box .lbl-list{max-height:none}

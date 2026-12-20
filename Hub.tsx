@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import HubScene from './HubScene';
 import { GAMES, GameDef } from './games';
 import { FIRE_ARENA_URL } from './config';
-import { fetchRoom } from './online';
+import { Acct, acctMe, fetchRoom, saveName } from './online';
 import { LOGO } from './logo';
 import Leaderboard from './Leaderboard';
+import Profile from './Profile';
 
 interface Props {
   quality: 'high' | 'medium' | 'low';
@@ -18,7 +19,9 @@ interface Props {
 export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoinCode }: Props) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [board, setBoard] = useState(false);
+  const [tab, setTab] = useState<'games' | 'board' | 'me'>('games');
+  const [acct, setAcct] = useState<Acct | null>(null);
+  useEffect(() => { acctMe().then((a) => { if (a) { setAcct(a); if (a.name) saveName(a.name); } }); }, []);
   const [toast, setToast] = useState<string | null>(null);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
@@ -46,9 +49,10 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
           <a className="pill" href={FIRE_ARENA_URL}>← Fire Arena</a>
         </header>
 
-        <button className="lbbtn" onClick={() => setBoard(true)}>🏆 Leaderboard</button>
-        {board && <Leaderboard onClose={() => setBoard(false)} />}
+        {tab === 'board' && <Leaderboard loggedIn={!!acct?.name} onLogin={() => setTab('me')} />}
+        {tab === 'me' && <Profile acct={acct} onAcct={(a) => { setAcct(a); if (a?.name) setTab('games'); }} />}
 
+        {tab === 'games' && <>
         <div className="hub-hero">
           <h2>Pick a game</h2>
           <p>Play with the computer or invite friends with a room code.</p>
@@ -88,7 +92,13 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
           <button className="mini" onClick={onQuality}>Graphics: {quality === 'high' ? 'High' : quality === 'medium' ? 'Medium' : 'Low'}</button>
           <button className="mini" onClick={onSound}>Sound: {sound ? 'On' : 'Off'}</button>
         </div>
+        </>}
       </div>
+      <nav className="dock">
+        <button className={tab === 'games' ? 'on' : ''} onClick={() => setTab('games')}><span>🎮</span>Games</button>
+        <button className={tab === 'board' ? 'on' : ''} onClick={() => setTab('board')}><span>🏆</span>Leaderboard</button>
+        <button className={tab === 'me' ? 'on' : ''} onClick={() => setTab('me')}><span>👤</span>{acct?.name ? acct.name : 'Profile'}</button>
+      </nav>
       {toast && <div className="toast">{toast}</div>}
     </div>
   );
