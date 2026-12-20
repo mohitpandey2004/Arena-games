@@ -61,6 +61,11 @@ export const sfx = {
   out: () => { tone(300, 0.1, 'triangle', 0.22, 0, 220); tone(600, 0.14, 'triangle', 0.2, 0.08); },
   pop: () => { tone(880, 0.06, 'sine', 0.14); tone(1320, 0.07, 'sine', 0.1, 0.05); },
   emoji: () => { tone(700, 0.07, 'sine', 0.15, 0, 300); },
+  // ---- Carrom ----
+  chit: (v: number) => { const k = Math.min(1, v / 14); tone(620 + k * 500, 0.04, 'triangle', 0.08 + k * 0.22); noise(0.03, 0.05 + k * 0.2, 0, 2500, 8000); },
+  cwall: (v: number) => { const k = Math.min(1, v / 14); tone(240, 0.06, 'sine', 0.1 + k * 0.2, 0, -60); },
+  cpocket: () => { tone(260, 0.18, 'sine', 0.35, 0, -150); noise(0.1, 0.18, 0, 300, 2500); tone(120, 0.2, 'sine', 0.25, 0.06); },
+  cshoot: (p: number) => { tone(180 + p * 120, 0.07, 'triangle', 0.25, 0, 120); noise(0.05, 0.12, 0, 1200, 6000); },
   // ---- shared / chess ----
   move: () => { tone(220, 0.09, 'triangle', 0.25, 0, -60); },
   capture: () => { tone(150, 0.16, 'sawtooth', 0.22, 0, -90); tone(90, 0.2, 'square', 0.12, 0.02); },

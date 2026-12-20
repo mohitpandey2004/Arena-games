@@ -7,6 +7,7 @@ import { FIRE_ARENA_URL } from './config';
 import { PieceData, PColor, applyMove, findKing, piecesFromChess } from './game';
 import { setSound, sfx } from './sound';
 import Ludo from './Ludo';
+import Carrom from './Carrom';
 import Hub from './Hub';
 import {
   Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, rematch, saveName, saveRoom, savedRoom, sendMove, supabase,
@@ -27,7 +28,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const ludoParam = (new URLSearchParams(location.search).get('ludo') || '').toUpperCase().slice(0, 5);
   const chessParam = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
-  const [view, setView] = useState<'hub' | 'chess' | 'ludo'>(() => {
+  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom'>(() => {
     try {
       if (ludoParam || localStorage.getItem('ag_lroom')) return 'ludo';
       if (chessParam || localStorage.getItem('ag_room')) return 'chess';
@@ -389,6 +390,10 @@ export default function App() {
         onJoinCode={(g, code) => { if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
       />
     );
+  }
+
+  if (view === 'carrom') {
+    return <Carrom quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => setView('hub')} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (view === 'ludo') {

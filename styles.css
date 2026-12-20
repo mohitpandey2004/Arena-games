@@ -224,3 +224,6 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .lb-row.lv30{border:1px solid #ffd23a;box-shadow:0 0 14px rgba(255,210,58,.5)}
 .lb-row.lv30 .lb-name{background:linear-gradient(90deg,#ff5a5a,#ffd23a,#5affb0,#5aa8ff,#c86bff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
 .sheet .seg button{font-size:14px!important;padding:9px 6px!important}
+.slidebox{display:flex;align-items:center;gap:8px;background:rgba(20,22,32,.85);border-radius:12px;padding:6px 12px;font-size:12px;color:#99a}
+.slidebox input{flex:1;accent-color:#ff7a1a;height:28px}
+.slidebox input:disabled{opacity:.35}
