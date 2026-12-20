@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import HubScene from './HubScene';
 import { GAMES, GameDef } from './games';
 import { FIRE_ARENA_URL } from './config';
-import { Acct, InviteRow, acctMe, fetchRoom, friendsList, inviteDismiss, invitesGet, saveName } from './online';
+import { Acct, InviteRow, getMyStats, acctMe, fetchRoom, friendsList, inviteDismiss, invitesGet, saveName } from './online';
 import { LOGO } from './logo';
 import Leaderboard from './Leaderboard';
 import Profile from './Profile';
@@ -27,6 +27,7 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
   const [acct, setAcct] = useState<Acct | null>(null);
   useEffect(() => { acctMe().then((a) => { if (a) { setAcct(a); if (a.name) saveName(a.name); } }); }, []);
   const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => { if (acct?.name) getMyStats(); }, [acct?.name]);
   useEffect(() => {
     if (!acct?.name) { setInvites([]); setReqs(0); return; }
     let alive = true;

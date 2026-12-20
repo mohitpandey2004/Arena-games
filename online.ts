@@ -93,7 +93,7 @@ export async function rematch(code: string) {
   const { error } = await supabase.rpc('rematch_room', { p_code: code, p_token: getToken() });
   if (error) throw new Error(error.message);
 }
-export interface LbRow { pos: number; name: string; wins: number; games: number; is_me: boolean }
+export interface LbRow { pos: number; name: string; wins: number; games: number; is_me: boolean; level: number }
 export async function getLeaderboard(game: 'chess' | 'ludo', period: 'week' | 'all'): Promise<LbRow[]> {
   const { data, error } = await supabase.rpc('get_leaderboard', { p_game: game, p_period: period, p_session: getSession() });
   if (error) throw new Error(error.message);
@@ -132,11 +132,13 @@ export async function acctLogout() {
   if (s) await supabase.rpc('acct_logout', { p_session: s });
 }
 
-export interface MyStats { games: number; wins: number; ludo_games: number; ludo_wins: number; chess_games: number; chess_wins: number; streak: number; best_streak: number; win_streak: number; badges: string[] }
+export interface MyStats { games: number; wins: number; ludo_games: number; ludo_wins: number; chess_games: number; chess_wins: number; streak: number; best_streak: number; win_streak: number; badges: string[]; xp: number; level: number; level_start: number; level_next: number }
 export async function getMyStats(): Promise<MyStats | null> {
   const { data, error } = await supabase.rpc('get_my_stats', { p_session: getSession() });
   if (error || !data) return null;
-  return data as MyStats;
+  const st = data as MyStats;
+  try { localStorage.setItem('ag_level', String(st.level || 1)); } catch { /* ignore */ }
+  return st;
 }
 
 // ---------- Friends + invites (logged-in players only) ----------

@@ -1,5 +1,20 @@
-import { useState } from 'react';
-import { Acct, acctLogout, acctSetName, faLogin, saveName } from './online';
+import { useEffect, useState } from 'react';
+import { levelTitle } from './themes';
+import { Acct, MyStats, acctLogout, acctSetName, faLogin, getMyStats, saveName } from './online';
+
+const BADGES: Record<string, [string, string, string]> = {
+  first_win: ['🥇', 'First Win', 'Win your first online match'],
+  wins_10: ['🏅', '10 Wins', 'Win 10 online matches'],
+  wins_50: ['🏆', '50 Wins', 'Win 50 online matches'],
+  games_25: ['🎯', 'Regular', 'Play 25 online matches'],
+  ludo_king: ['👑', 'Ludo King', 'Win 10 Ludo matches'],
+  chess_master: ['♞', 'Chess Master', 'Win 10 Chess matches'],
+  hat_trick: ['🎩', 'Hat-trick', 'Win 3 matches in a row'],
+  streak_3: ['🔥', '3-Day Streak', 'Play 3 days in a row'],
+  streak_7: ['⚡', '7-Day Streak', 'Play 7 days in a row'],
+  level_10: ['🛡️', 'Level 10', 'Reach Level 10 (unlocks Royal theme)'],
+  level_20: ['🌟', 'Level 20', 'Reach Level 20'],
+};
 
 interface Props { acct: Acct | null; onAcct: (a: Acct | null) => void }
 
@@ -9,6 +24,8 @@ export default function Profile({ acct, onAcct }: Props) {
   const [nm, setNm] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [stats, setStats] = useState<MyStats | null>(null);
+  useEffect(() => { if (acct?.name) getMyStats().then(setStats); }, [acct?.name]);
 
   const login = async () => {
     setErr(''); setBusy(true);
@@ -48,6 +65,27 @@ export default function Profile({ acct, onAcct }: Props) {
     <div className="panel-box">
       <h3>👤 {acct.name}</h3>
       <p className="sub">Logged in with Fire Arena. Your online wins count towards the leaderboard.</p>
+      {stats && (<>
+        <div className="lvlcard">
+          <div className="lvltop"><b>Level {stats.level}</b><span>{levelTitle(stats.level)}</span></div>
+          <div className="xpbar"><i style={{ width: Math.min(100, Math.round(((stats.xp - stats.level_start) / Math.max(1, stats.level_next - stats.level_start)) * 100)) + '%' }} /></div>
+          <small>{stats.xp - stats.level_start} / {stats.level_next - stats.level_start} XP to Level {stats.level + 1}</small>
+          <small className="xphelp">+10 XP per online match · +20 for a win · +20 first match of the day</small>
+        </div>
+        <div className="statgrid">
+          <div><b>{stats.streak}🔥</b><small>day streak</small></div>
+          <div><b>{stats.wins}</b><small>wins</small></div>
+          <div><b>{stats.games}</b><small>played</small></div>
+          <div><b>{stats.win_streak}</b><small>best win run</small></div>
+        </div>
+        <div className="lbl">Badges {stats.badges.length}/{Object.keys(BADGES).length}</div>
+        <div className="badges">
+          {Object.entries(BADGES).map(([k, [ic, nm, ds]]) => (
+            <div key={k} className={'badge' + (stats.badges.includes(k) ? ' got' : '')} title={ds}>
+              <span>{ic}</span><small>{nm}</small><i>{ds}</i>
+            </div>))}
+        </div>
+      </>)}
       <div className="seg"><button onClick={() => onAcct({ name: null })}>✏️ Change name</button><button onClick={logout}>Logout</button></div>
     </div>
   );

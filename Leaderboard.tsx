@@ -32,7 +32,7 @@ export default function Leaderboard({ loggedIn, onLogin }: { loggedIn: boolean; 
         {rows && rows.map((r, i) => (
           <div key={i} className={'lb-row' + (r.is_me ? ' me' : '')}>
             <span className="lb-pos">{medal(r.pos)}</span>
-            <span className="lb-name">{r.name}{r.is_me ? ' (you)' : ''}</span>
+            <span className="lb-name">{r.name}{r.is_me ? ' (you)' : ''} <em className="lv">Lv {r.level}</em></span>
             <span className="lb-w">{r.wins} <small>wins</small></span>
             <span className="lb-g">{r.games} <small>played</small></span>
           </div>))}
