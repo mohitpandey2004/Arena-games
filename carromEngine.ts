@@ -14,7 +14,7 @@ export const MAX_SPEED = 26;
 const FRIC = 1.45, STOP_DECEL = 0.45, STOP_V = 0.05;
 const DT = 1 / 240;
 
-export interface Ev { t: 'hit' | 'wall' | 'pocket' | 'striker'; v: number }
+export interface Ev { t: 'hit' | 'wall' | 'pocket' | 'striker'; v: number; x?: number; y?: number; k?: Kind }
 
 export function makeCoins(): Body[] {
   const out: Body[] = []; let id = 1;
@@ -49,7 +49,7 @@ export function step(bs: Body[], dt: number, ev?: Ev[]) {
   for (const b of bs) {
     if (!b.alive) continue;
     for (const [px, py] of POCKETS) {
-      if (Math.hypot(b.x - px, b.y - py) < POCKET_R) { b.alive = false; b.vx = b.vy = 0; ev?.push({ t: b.kind === 'S' ? 'striker' : 'pocket', v: 1 }); break; }
+      if (Math.hypot(b.x - px, b.y - py) < POCKET_R) { b.alive = false; b.vx = b.vy = 0; ev?.push({ t: b.kind === 'S' ? 'striker' : 'pocket', v: 1, x: px, y: py, k: b.kind }); break; }
     }
   }
   // walls
@@ -79,7 +79,7 @@ export function step(bs: Body[], dt: number, ev?: Ev[]) {
         const imp = (-(1 + e) * rv) / (1 / a.m + 1 / b.m);
         a.vx -= (imp / a.m) * nx; a.vy -= (imp / a.m) * ny;
         b.vx += (imp / b.m) * nx; b.vy += (imp / b.m) * ny;
-        ev?.push({ t: 'hit', v: -rv });
+        ev?.push({ t: 'hit', v: -rv, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
       }
     }
   }
