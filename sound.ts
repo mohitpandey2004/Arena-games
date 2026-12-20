@@ -36,18 +36,26 @@ function noise(dur: number, vol: number, delay = 0, hp = 1500, lp = 6000) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(f1); f1.connect(f2); f2.connect(g); g.connect(a.destination); src.start(t);
 }
+let stepN = 0, lastStep = 0;
+let lastTick = 0;
 export const sfx = {
   // ---- Ludo ----
   diceRoll: () => { for (let i = 0; i < 9; i++) noise(0.05, 0.35, i * 0.085 + Math.random() * 0.02, 1800 + Math.random() * 1500, 7000); },
   diceLand: () => { tone(110, 0.12, 'sine', 0.45, 0, -50); noise(0.06, 0.3, 0, 900, 4000); },
-  step: () => { tone(420, 0.05, 'triangle', 0.16, 0, 90); },
+  step: () => {
+    const now = performance.now(); if (now - lastStep > 700) stepN = 0; lastStep = now; stepN++;
+    const f = 360 + Math.min(stepN, 12) * 32;
+    tone(f, 0.07, 'triangle', 0.2, 0, 70); tone(f * 2, 0.03, 'sine', 0.08); noise(0.025, 0.1, 0, 2200, 7000);
+  },
+  turn: () => { tone(784, 0.12, 'sine', 0.18); tone(1175, 0.18, 'sine', 0.16, 0.1); },
+  tick: () => { const now = performance.now(); if (now - lastTick < 700) return; lastTick = now; tone(1000, 0.05, 'square', 0.12); },
   six: () => { [659, 784, 988, 1318].forEach((f, i) => tone(f, 0.14, 'triangle', 0.2, i * 0.07)); },
-  kill: () => { // dramatic: whoosh + boom + sad slide
-    noise(0.28, 0.5, 0, 400, 3500);
-    tone(180, 0.35, 'sawtooth', 0.32, 0.05, -140);
-    tone(70, 0.5, 'square', 0.28, 0.08, -30);
-    tone(330, 0.22, 'triangle', 0.18, 0.3, -140);
-    tone(247, 0.3, 'triangle', 0.18, 0.46, -120);
+  kill: () => { // dramatic: whoosh up, impact boom, falling "wah-wah"
+    noise(0.35, 0.45, 0, 300, 5000);
+    tone(120, 0.7, 'sawtooth', 0.28, 0, 700);
+    tone(55, 0.7, 'sine', 0.55, 0.28, -20); noise(0.18, 0.6, 0.28, 100, 1800);
+    [466, 392, 330, 262].forEach((f, i) => tone(f, 0.26, 'sawtooth', 0.14, 0.5 + i * 0.2, -40));
+    tone(1760, 0.1, 'square', 0.1, 0.3); tone(220, 0.5, 'square', 0.12, 0.35, -120);
   },
   home: () => { [523, 659, 784, 1046, 1318].forEach((f, i) => tone(f, 0.2, 'sine', 0.22, i * 0.09)); tone(262, 0.5, 'triangle', 0.15, 0); },
   out: () => { tone(300, 0.1, 'triangle', 0.22, 0, 220); tone(600, 0.14, 'triangle', 0.2, 0.08); },
@@ -57,7 +65,7 @@ export const sfx = {
   move: () => { tone(220, 0.09, 'triangle', 0.25, 0, -60); },
   capture: () => { tone(150, 0.16, 'sawtooth', 0.22, 0, -90); tone(90, 0.2, 'square', 0.12, 0.02); },
   check: () => { tone(660, 0.12, 'square', 0.15); tone(880, 0.16, 'square', 0.15, 0.12); },
-  win: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.22, 'triangle', 0.22, i * 0.14)); },
+  win: () => { [523, 659, 784, 1046, 784, 1046, 1318].forEach((f, i) => tone(f, 0.25, 'triangle', 0.22, i * 0.13)); [262, 330, 392].forEach((f) => tone(f, 0.9, 'sine', 0.12, 0.7)); noise(0.5, 0.15, 0.9, 4000, 9000); },
   lose: () => { [392, 330, 262].forEach((f, i) => tone(f, 0.28, 'sine', 0.22, i * 0.2)); },
   select: () => { tone(520, 0.05, 'sine', 0.12); },
 };

@@ -185,9 +185,39 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const leaveRoom = () => {
-    saveRoom(null); setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu');
+  const [saved, setSaved] = useState<string | null>(savedRoom());
+  const leaveRoom = (forget = true) => {
+    if (forget) { saveRoom(null); setSaved(null); } else setSaved(roomCode);
+    setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu');
   };
+  const resumeChess = async () => {
+    if (!saved) return;
+    setBusy(true);
+    try {
+      const rm = await fetchRoom(saved);
+      if (!rm || rm.status === 'finished') { saveRoom(null); setSaved(null); flash('That game has ended'); }
+      else { const r = await joinRoom(saved, getName() || 'Player'); await enterRoom(r.code, r.color); }
+    } catch (e: any) { saveRoom(null); setSaved(null); flash(e.message || 'Could not resume'); }
+    setBusy(false);
+  };
+
+  // phone Back button: step back inside the app instead of leaving it
+  const backRef = useRef<() => void>(() => {});
+  backRef.current = () => { if (screen === 'game') { if (online) leaveRoom(false); else setScreen('menu'); } };
+  useEffect(() => {
+    if (view === 'hub') return;
+    window.history.pushState({ ag: 'view' }, '');
+    const h = (e: PopStateEvent) => { if (!e.state || !e.state.ag) setView('hub'); };
+    window.addEventListener('popstate', h);
+    return () => window.removeEventListener('popstate', h);
+  }, [view]);
+  useEffect(() => {
+    if (view !== 'chess' || screen !== 'game') return;
+    window.history.pushState({ ag: 'game' }, '');
+    const h = (e: PopStateEvent) => { if (e.state && e.state.ag === 'view') backRef.current(); };
+    window.addEventListener('popstate', h);
+    return () => window.removeEventListener('popstate', h);
+  }, [view, screen]);
 
   // computer turn
   useEffect(() => {
@@ -343,6 +373,7 @@ export default function App() {
         <div className="menu">
           <h1>CHESS <span>3D</span></h1>
           <p className="sub">Play the computer or a friend</p>
+          {saved && <button className="resume" disabled={busy} onClick={resumeChess}>▶ Resume your online game <b>{saved}</b></button>}
           <div className="panel">
             <label>Play as</label>
             <div className="seg">{([['w', 'White'], ['b', 'Black'], ['r', 'Random']] as const).map(([k, t]) => (
@@ -381,7 +412,7 @@ export default function App() {
     <div className="app">
       {Scn}
       <div className="top">
-        <button className="mini" onClick={online ? leaveRoom : () => setScreen('menu')}>☰ Menu</button>
+        <button className="mini" onClick={() => (online ? leaveRoom(false) : setScreen('menu'))}>☰ Menu</button>
         <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
       </div>
       <div className={'status' + (over ? ' end' : '')}>{status}</div>
@@ -395,7 +426,7 @@ export default function App() {
         <div className="btns">
           {!online && <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>}
           <button onClick={resign} disabled={over || waiting}>🏳 Resign</button>
-          {online ? <button className="hot" onClick={leaveRoom}>Leave</button> : <button className="hot" onClick={startGame}>New</button>}
+          {online ? <button className="hot" onClick={() => { if (confirm('Leave this game for good?')) leaveRoom(true); }}>Leave</button> : <button className="hot" onClick={startGame}>New</button>}
         </div>
       </div>
       {waiting && roomCode && (

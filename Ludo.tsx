@@ -147,6 +147,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   }, [st.seq, screen, waiting, mode]);
 
 
+  useEffect(() => { if (screen === 'game' && !waiting && st.winner === null && st.turn === me && st.dice === null && st.seats.length > 1 && (online || st.seq > 0)) sfx.turn(); }, [st.turn, st.seq, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- online turn timer (50s) ----
   const TURN_SECS = 50;
   const [left, setLeft] = useState(TURN_SECS);
@@ -159,7 +161,9 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     const iv = setInterval(async () => {
       const cur = stRef.current;
       const el = (Date.now() - tStart.current) / 1000;
-      setLeft(Math.max(0, Math.ceil(TURN_SECS - el)));
+      const rem = Math.max(0, Math.ceil(TURN_SECS - el));
+      setLeft(rem);
+      if (cur.turn === meRef.current && rem <= 5 && rem > 0) sfx.tick();
       const mine = cur.turn === meRef.current;
       const others = cur.seats.filter((c) => c !== cur.turn).sort((a, b) => a - b);
       const rank = mine ? 0 : others.indexOf(meRef.current);
@@ -250,6 +254,15 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     if (forget) { saveLudoRoom(null); setSaved(null); } else setSaved(roomCode);
     setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); setChatOpen(false); setEmojiOpen(false);
   };
+  const backRef = useRef<() => void>(() => {});
+  backRef.current = () => { if (online) leave(false); else setScreen('menu'); };
+  useEffect(() => {
+    if (screen !== 'game') return;
+    history.pushState({ ag: 'game' }, '');
+    const h = (e: PopStateEvent) => { if (e.state && e.state.ag === 'view') backRef.current(); };
+    window.addEventListener('popstate', h);
+    return () => window.removeEventListener('popstate', h);
+  }, [screen]);
   const resume = async () => {
     if (!saved) return;
     setBusy(true);

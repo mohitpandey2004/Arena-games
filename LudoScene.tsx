@@ -117,18 +117,64 @@ const pawnGeo = (() => {
 })();
 const headGeo = new THREE.SphereGeometry(0.19, 18, 14);
 
-interface PawnProps {
-  colour: number; piece: number; pos: number; offset: [number, number]; movable: boolean; onPick: () => void; shadows: boolean;
+
+function Confetti() {
+  const N = 160;
+  const ref = useRef<THREE.Points>(null);
+  const { pos, col, vel } = useMemo(() => {
+    const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), vel = new Float32Array(N * 2);
+    const pal = ['#ff3b3b', '#38d26b', '#ffd23a', '#3a8bff', '#ff7a1a', '#c86bff', '#ffffff'].map((c) => new THREE.Color(c));
+    for (let i = 0; i < N; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 18; pos[i * 3 + 1] = 4 + Math.random() * 12; pos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+      const c = pal[i % pal.length]; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      vel[i * 2] = 1.2 + Math.random() * 1.6; vel[i * 2 + 1] = Math.random() * 6;
+    }
+    return { pos, col, vel };
+  }, []);
+  useFrame(({ clock }, dt) => {
+    const p = ref.current; if (!p) return;
+    const a = p.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < N; i++) {
+      let y = a.getY(i) - vel[i * 2] * dt * 2.2;
+      if (y < 0) y = 14;
+      a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(clock.elapsedTime * 2 + vel[i * 2 + 1]) * dt * 1.4);
+    }
+    a.needsUpdate = true;
+  });
+  return (
+    <points ref={ref} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" array={pos} count={N} itemSize={3} />
+        <bufferAttribute attach="attributes-color" array={col} count={N} itemSize={3} />
+      </bufferGeometry>
+      <pointsMaterial size={0.34} vertexColors sizeAttenuation toneMapped={false} />
+    </points>
+  );
 }
 
-function Pawn({ colour, piece, pos, offset, movable, onPick, shadows }: PawnProps) {
+interface PawnProps {
+  colour: number; piece: number; pos: number; offset: [number, number]; movable: boolean; onPick: () => void; shadows: boolean; dice: number | null;
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+
+function Pawn({ colour, piece, pos, offset, movable, onPick, shadows, dice }: PawnProps) {
   const g = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
   const shadow = useRef<THREE.Mesh>(null);
-  const st = useRef({ prev: pos, init: false, queue: [] as THREE.Vector3[], from: new THREE.Vector3(), t: 1, dur: 0.18, hop: 0.35, cur: new THREE.Vector3() });
+  const wave = useRef<THREE.Mesh>(null);
+  const dest = useRef<THREE.Mesh>(null);
+  const st = useRef({ prev: pos, init: false, queue: [] as THREE.Vector3[], from: new THREE.Vector3(), t: 1, dur: 0.18, hop: 0.35, cur: new THREE.Vector3(), kill: false, wv: 1, wcol: '#ffffff', wbig: 1, sq: 1 });
   const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: HEX[colour], roughness: 0.22, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, emissive: HEX[colour], emissiveIntensity: 0 }), [colour]);
-  useEffect(() => () => mat.dispose(), [mat]);
+  const waveMat = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: 0, depthWrite: false, toneMapped: false }), []);
+  useEffect(() => () => { mat.dispose(); waveMat.dispose(); }, [mat, waveMat]);
+
+  const spawnWave = (x: number, z: number, col: string, big: number) => {
+    const s = st.current; s.wv = 0; s.wcol = col; s.wbig = big;
+    waveMat.color.set(col);
+    if (wave.current) wave.current.position.set(x, 0.3, z);
+  };
 
   useEffect(() => {
     const s = st.current;
@@ -138,48 +184,95 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows }: PawnProp
       s.queue = [target(pos)]; s.from.copy(s.cur); s.t = 0; s.dur = 0.15; s.hop = 0.05; return;
     }
     const q: THREE.Vector3[] = [];
+    const killed = pos === -1 && s.prev >= 0;
     if (pos === -1 || s.prev === -1) q.push(target(pos));
     else if (pos > s.prev) for (let p = s.prev + 1; p <= pos; p++) q.push(target(p));
     else q.push(target(pos));
     s.queue = q; s.prev = pos; s.from.copy(s.cur); s.t = 0;
-    s.dur = pos === -1 ? 0.55 : 0.17; s.hop = pos === -1 ? 1.2 : 0.35;
+    s.kill = killed;
+    s.dur = killed ? 0.95 : pos === -1 ? 0.55 : 0.2; s.hop = killed ? 3.2 : pos === -1 ? 1.2 : 0.42;
+    if (killed) spawnWave(s.cur.x, s.cur.z, '#ff3b1f', 1.9);
   }, [pos, offset[0], offset[1]]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame(({ clock }, dt) => {
     const s = st.current, gr = g.current; if (!gr) return;
+    let flying = false, sqT = 1;
     if (s.queue.length) {
       s.t = Math.min(1, s.t + dt / s.dur);
       const tgt = s.queue[0];
-      s.cur.lerpVectors(s.from, tgt, s.t);
+      const e = ease(s.t);
+      s.cur.lerpVectors(s.from, tgt, e);
       s.cur.y = 0.12 + Math.sin(Math.PI * s.t) * s.hop;
-      if (s.t >= 1) { s.from.copy(tgt); s.queue.shift(); s.t = 0; if (s.queue.length || s.dur < 0.3) sfx.step(); if (!s.queue.length) s.cur.y = 0.12; }
+      flying = true;
+      sqT = s.t < 0.14 ? 1 - 0.18 * (s.t / 0.14) : s.t > 0.86 ? 0.8 + 0.2 * ((1 - s.t) / 0.14) : 1.12;
+      if (s.kill) gr.rotation.y += dt * 22;
+      if (s.t >= 1) {
+        s.from.copy(tgt); s.queue.shift(); s.t = 0;
+        const last = !s.queue.length;
+        if (s.queue.length || s.dur < 0.3) sfx.step();
+        if (last) {
+          s.cur.y = 0.12;
+          if (s.kill) { s.kill = false; gr.rotation.y = 0; }
+          else if (s.dur < 0.3 && s.prev >= 0) spawnWave(tgt.x, tgt.z, HEX[colour], 1);
+          sqT = 0.8;
+        }
+      }
       gr.position.copy(s.cur);
     }
     const b = body.current;
     if (b) {
       const bob = movable ? 0.18 + Math.sin(clock.elapsedTime * 7 + piece) * 0.14 : 0;
       b.position.y += (bob - b.position.y) * Math.min(1, dt * 12);
+      s.sq += (sqT - s.sq) * Math.min(1, dt * 22);
+      const k = flying || Math.abs(s.sq - 1) > 0.01 ? s.sq : 1;
+      b.scale.set(1.05 / Math.sqrt(k), 1.05 * k, 1.05 / Math.sqrt(k));
     }
-    mat.emissiveIntensity += ((movable ? 0.55 : 0) - mat.emissiveIntensity) * Math.min(1, dt * 10);
+    mat.emissiveIntensity += (((s.kill ? 1.3 : movable ? 0.55 : 0)) - mat.emissiveIntensity) * Math.min(1, dt * 10);
     if (ring.current) ring.current.visible = movable;
-    if (shadow.current) { shadow.current.position.y = 0.135 - gr.position.y; const k = Math.max(0.5, 1 - (gr.position.y - 0.12) * 0.4); shadow.current.scale.setScalar(k); }
+    if (shadow.current) { shadow.current.position.y = 0.135 - gr.position.y; const k = Math.max(0.4, 1 - (gr.position.y - 0.12) * 0.4); shadow.current.scale.setScalar(k); }
+    // landing / kill shock-wave
+    const w = wave.current;
+    if (w) {
+      if (s.wv < 1) {
+        s.wv = Math.min(1, s.wv + dt / 0.55);
+        w.visible = true; w.scale.setScalar(1 + s.wv * 2.6 * s.wbig); waveMat.opacity = (1 - s.wv) * 0.85;
+      } else w.visible = false;
+    }
+    // destination marker
+    if (dest.current) {
+      dest.current.visible = movable && dice !== null;
+      if (dest.current.visible) {
+        const d = pos === -1 ? 0 : pos + (dice as number);
+        const [x, z] = cellXZ(colour, d, piece);
+        dest.current.position.set(x, 0.3, z);
+        const pulse = 1 + Math.sin(clock.elapsedTime * 6) * 0.12;
+        dest.current.scale.setScalar(pulse);
+      }
+    }
   });
 
   return (
-    <group ref={g} onClick={(e) => { if (e.delta > 6 || !movable) return; e.stopPropagation(); onPick(); }}>
-      <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <ringGeometry args={[0.38, 0.5, 28]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
+    <>
+      <mesh ref={wave} rotation={[-Math.PI / 2, 0, 0]} visible={false} material={waveMat}>
+        <ringGeometry args={[0.3, 0.42, 36]} />
       </mesh>
-      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
-        <circleGeometry args={[0.36, 20]} /><meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
+      <mesh ref={dest} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[0.26, 0.44, 28]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.95} depthWrite={false} toneMapped={false} />
       </mesh>
-      <group ref={body} scale={1.05}>
-        <mesh geometry={pawnGeo} material={mat} castShadow={shadows} />
-        <mesh geometry={headGeo} material={mat} position={[0, 0.78, 0]} castShadow={shadows} />
+      <group ref={g} onClick={(e) => { if (e.delta > 6 || !movable) return; e.stopPropagation(); onPick(); }}>
+        <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+          <ringGeometry args={[0.38, 0.5, 28]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
+        </mesh>
+        <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+          <circleGeometry args={[0.36, 20]} /><meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
+        </mesh>
+        <group ref={body} scale={1.05}>
+          <mesh geometry={pawnGeo} material={mat} castShadow={shadows} />
+          <mesh geometry={headGeo} material={mat} position={[0, 0.78, 0]} castShadow={shadows} />
+        </group>
+        <mesh position={[0, 0.4, 0]} visible={false}><cylinderGeometry args={[0.55, 0.55, 1.2, 8]} /><meshBasicMaterial /></mesh>
       </group>
-      {/* bigger invisible tap target */}
-      <mesh position={[0, 0.4, 0]} visible={false}><cylinderGeometry args={[0.55, 0.55, 1.2, 8]} /><meshBasicMaterial /></mesh>
-    </group>
+    </>
   );
 }
 
@@ -229,7 +322,8 @@ function diceMats(colour: number) {
 function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: number; nonce: number; active: boolean; colour: number; onTap: () => void; rollStyle: 'roll' | 'stable' }) {
   const ref = useRef<THREE.Group>(null);
   const mats = useMemo(() => diceMats(colour), [colour]);
-  const anim = useRef({ t: 1, spin: new THREE.Vector3(), last: nonce, pop: 1 });
+  const anim = useRef({ t: 1, spin: new THREE.Vector3(), last: nonce, pop: 1, b: 1 });
+  const shade = useRef<THREE.Mesh>(null);
   const target = useMemo(() => new THREE.Quaternion().setFromEuler(FACE_NORMALS[value] || FACE_NORMALS[1]), [value]);
 
   useEffect(() => {
@@ -244,7 +338,7 @@ function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: numbe
     const g = ref.current; if (!g) return;
     const a = anim.current;
     if (rollStyle === 'roll' && a.t < 1) {
-      a.t = Math.min(1, a.t + dt / 0.9);
+      a.t = Math.min(1, a.t + dt / 0.9); if (a.t >= 1) a.b = 0;
       const k = 1 - a.t;
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(a.spin.x * k * k * 2, a.spin.y * k * k * 2, a.spin.z * k * k * 2));
       g.quaternion.copy(target).multiply(q);
@@ -252,13 +346,18 @@ function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: numbe
       g.scale.setScalar(1.5);
     } else {
       g.quaternion.slerp(target, Math.min(1, dt * 14));
-      g.position.y = 1.8 + (active ? Math.sin(clock.elapsedTime * 3) * 0.08 : 0);
+      if (a.b < 1) a.b = Math.min(1, a.b + dt / 0.5);
+      g.position.y = 1.8 + (active ? Math.sin(clock.elapsedTime * 3) * 0.08 : 0) + Math.abs(Math.sin(a.b * Math.PI * 2)) * 0.45 * (1 - a.b);
       a.pop = Math.min(1, a.pop + dt * 5);
       g.scale.setScalar(1.5 * (1 + Math.sin(Math.PI * a.pop) * 0.28));
     }
+    if (shade.current) { const h = g.position.y - 1.8; shade.current.scale.setScalar(Math.max(0.5, 1.1 - h * 0.25)); (shade.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.4 - h * 0.12); }
   });
   return (
     <group>
+      <mesh ref={shade} position={[0, 0.24, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.05, 32]} /><meshBasicMaterial color="#000" transparent opacity={0.35} depthWrite={false} />
+      </mesh>
       <mesh position={[0, 0.2, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[1.0, 1.25, 48]} /><meshBasicMaterial color={HEX[colour]} transparent opacity={active ? 0.95 : 0.4} />
       </mesh>
@@ -316,10 +415,11 @@ export default function LudoScene(p: LudoSceneProps) {
       <Board />
       {p.st.seats.map((c) => p.st.pos[c].map((r, i) => (
         <Pawn key={`${c}-${i}`} colour={c} piece={i} pos={r} offset={offsets[`${c}-${i}`] || [0, 0]}
-          movable={c === p.st.turn && p.movable.includes(i)} onPick={() => p.onPick(i)} shadows={high} />
+          movable={c === p.st.turn && p.movable.includes(i)} onPick={() => p.onPick(i)} shadows={high} dice={p.st.dice} />
       )))}
       <Dice value={p.shownDice} nonce={p.nonce} active={p.canRoll} colour={p.st.turn} onTap={p.onRoll} rollStyle={p.rollStyle} />
       {p.st.winner === null && <TurnGlow colour={p.st.turn} />}
+      {p.st.winner !== null && <Confetti />}
       {p.st.seats.map((c) => (<pointLight key={c} position={[YARD_CENTER[c][0] * 1.2, 3, YARD_CENTER[c][1] * 1.2]} color={HEX[c]} intensity={c === p.st.turn ? 26 : 8} distance={10} />))}
       {p.quality !== 'low' && <><Sparkles count={50} scale={[24, 9, 24]} size={3} speed={0.4} color="#ff8a2a" position={[0, 4, 0]} /><Sparkles count={40} scale={[24, 9, 24]} size={3} speed={0.3} color="#9a7cff" position={[0, 5, 0]} /></>}
       <OrbitControls makeDefault enabled={!p.lockView || p.idle} enablePan={false} minDistance={10} maxDistance={46} minPolarAngle={0.3} maxPolarAngle={1.35}
