@@ -244,7 +244,22 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const leave = () => { if (comms.voiceOn) comms.toggleVoice(); saveLudoRoom(null); setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); setChatOpen(false); setEmojiOpen(false); };
+  const [saved, setSaved] = useState<string | null>(savedLudoRoom());
+  const leave = (forget = true) => {
+    if (comms.voiceOn) comms.toggleVoice();
+    if (forget) { saveLudoRoom(null); setSaved(null); } else setSaved(roomCode);
+    setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); setChatOpen(false); setEmojiOpen(false);
+  };
+  const resume = async () => {
+    if (!saved) return;
+    setBusy(true);
+    try {
+      const rm = await fetchRoom(saved);
+      if (!rm || rm.status === 'finished') { saveLudoRoom(null); setSaved(null); flash('That game has ended'); }
+      else { const r = await ludoJoin(saved, getName() || 'Player'); await enter(r.code, r.seat); }
+    } catch (e: any) { saveLudoRoom(null); setSaved(null); flash(e.message || 'Could not resume'); }
+    setBusy(false);
+  };
 
   const share = async () => {
     if (!roomCode) return;
@@ -313,6 +328,9 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
             <h1>LUDO <span>3D</span></h1>
             <p className="sub">Roll · Race · Rule the board</p>
           </div>
+          {saved && (
+            <button className="resume" disabled={busy} onClick={resume}>▶ Resume your online game <b>{saved}</b></button>
+          )}
           <div className="tabs">
             <button className={tab === 'cpu' ? 'on' : ''} onClick={() => setTab('cpu')}>🤖 vs Computer</button>
             <button className={tab === 'friends' ? 'on' : ''} onClick={() => setTab('friends')}>👥 With Friends</button>
@@ -356,7 +374,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     <div className="app">
       {scene}
       <div className="top">
-        <button className="mini" onClick={online ? leave : () => setScreen('menu')}>☰ Menu</button>
+        <button className="mini" onClick={() => (online ? leave(false) : setScreen('menu'))}>☰ Menu</button>
         <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
       </div>
       <div className={'status' + (st.winner !== null ? ' end' : '')}>{status}</div>
@@ -387,7 +405,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
         <div className="btns">
           <button className="hot big" disabled={!canRoll} onClick={tapRoll}>🎲 Roll</button>
           <button onClick={() => setSettings(true)}>⚙</button>
-          {online ? <button onClick={leave}>Leave</button> : <button onClick={startCpu}>New game</button>}
+          {online ? <button onClick={() => { if (confirm('Leave this game for good?')) leave(true); }}>Leave</button> : <button onClick={startCpu}>New game</button>}
         </div>
       </div>
 
