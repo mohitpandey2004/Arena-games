@@ -1,3 +1,4 @@
+import ThemePicker from './ThemePicker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, Move } from 'chess.js';
 import Scene from './Scene';
@@ -38,6 +39,9 @@ export default function App() {
   const [friendOpen, setFriendOpen] = useState(() => !!chessParam);
   const [name, setName] = useState(getName());
   const [joinCode, setJoinCode] = useState(chessParam);
+  const [spectator, setSpectator] = useState(false);
+  const [watchChess, setWatchChess] = useState('');
+  const [ludoWatch, setLudoWatch] = useState('');
   const [busy, setBusy] = useState(false);
   const [room, setRoom] = useState<Room | null>(null);
   const [roomCode, setRoomCode] = useState<string | null>(null);
@@ -188,6 +192,7 @@ export default function App() {
 
   const [saved, setSaved] = useState<string | null>(savedRoom());
   const leaveRoom = (forget = true) => {
+    if (spectator) { forget = true; setSpectator(false); }
     if (forget) { saveRoom(null); setSaved(null); } else setSaved(roomCode);
     setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu');
   };
@@ -201,6 +206,21 @@ export default function App() {
     } catch (e: any) { saveRoom(null); setSaved(null); flash(e.message || 'Could not resume'); }
     setBusy(false);
   };
+
+  // watch a friends' game without playing (rooms are public to read)
+  useEffect(() => {
+    if (view !== 'chess' || !watchChess) return;
+    const code = watchChess; setWatchChess('');
+    (async () => {
+      try {
+        const r = await fetchRoom(code);
+        if (!r) throw new Error('Room not found');
+        setSpectator(true); setMode('online'); setMe('w'); setRoomCode(code);
+        setResigned(false); setThinking(false); rebuild(r.moves || []); setRoom(r); setScreen('game');
+      } catch (e: any) { flash(e.message || 'Could not open'); setView('hub'); }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, watchChess]);
 
   // phone Back button: step back inside the app instead of leaving it
   const backRef = useRef<() => void>(() => {});
@@ -271,7 +291,7 @@ export default function App() {
     }
   };
 
-  const canMove = !over && !thinking && !waiting && turn === me && !promo && (!online || room?.status === 'playing');
+  const canMove = !spectator && !over && !thinking && !waiting && turn === me && !promo && (!online || room?.status === 'playing');
 
   const onSquare = (sq: string) => {
     if (!canMove) return;
@@ -310,6 +330,12 @@ export default function App() {
   const oppName = online ? ((me === 'w' ? room?.black_name : room?.white_name) || 'Friend') : 'Computer';
 
   const status = (() => {
+    if (spectator) {
+      if (room?.status === 'waiting') return 'Waiting for players…';
+      if (over) return room?.winner === 'draw' ? 'Draw' : room?.winner ? `${room.winner === 'white' ? (room.white_name || 'White') : (room.black_name || 'Black')} wins` : 'Game over';
+      const t = chess.current.turn();
+      return `${(t === 'w' ? room?.white_name : room?.black_name) || (t === 'w' ? 'White' : 'Black')}'s turn`;
+    }
     const c = chess.current;
     if (waiting) return 'Waiting for friend…';
     if (resigned) return 'You resigned. Computer wins.';
@@ -357,13 +383,14 @@ export default function App() {
         onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}
         onSound={() => setSoundState(!sound)}
         onOpen={(g) => { if (g === 'ludo') setLudoCode(''); setView(g); }}
+        onWatch={(g, code) => { if (g === 'ludo') setLudoWatch(code); else setWatchChess(code); setView(g); }}
         onJoinCode={(g, code) => { if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
       />
     );
   }
 
   if (view === 'ludo') {
-    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setView('hub'); }} initialCode={ludoCode || undefined} sound={sound} onSound={() => setSoundState(!sound)} />;
+    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setLudoWatch(''); setView('hub'); }} initialCode={ludoCode || undefined} watchCode={ludoWatch || undefined} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (screen === 'menu') {
@@ -379,6 +406,8 @@ export default function App() {
             <label>Play as</label>
             <div className="seg">{([['w', 'White'], ['b', 'Black'], ['r', 'Random']] as const).map(([k, t]) => (
               <button key={k} className={colorPick === k ? 'on' : ''} onClick={() => setColorPick(k)}>{t}</button>))}</div>
+            <label>Board theme</label>
+            <ThemePicker />
             {!friendOpen && (<>
               <label>Computer difficulty</label>
               <div className="seg">{(['easy', 'medium', 'hard'] as Level[]).map((l) => (
@@ -418,6 +447,7 @@ export default function App() {
       </div>
       <div className={'status' + (over ? ' end' : '')}>{status}</div>
       {online && roomCode && !waiting && <div className="roomtag">Room {roomCode}</div>}
+      {spectator && <div className="spec-tag">👁 Watching</div>}
       <div className="caps">
         <div>{captured[me === 'w' ? 'b' : 'w'].map((t, i) => <span key={i}>{SYM[t]}</span>)}</div>
         <div className="dark">{captured[me].map((t, i) => <span key={i}>{SYM[t]}</span>)}</div>
@@ -426,12 +456,12 @@ export default function App() {
         <div className="moves" ref={movesRef}>{history.map((s, i) => <span key={i}>{i % 2 === 0 ? `${i / 2 + 1}. ` : ''}{s}</span>)}</div>
         <div className="btns">
           {!online && <button onClick={getHint} disabled={over || thinking || turn !== me}>💡 Hint</button>}
-          <button onClick={resign} disabled={over || waiting}>🏳 Resign</button>
-          {online && over && <button className="hot" onClick={async () => { try { await rematch(roomCode!); const r = await fetchRoom(roomCode!); if (r) { rebuild(r.moves || []); setRoom(r); } } catch (e: any) { flash(e.message || 'Rematch failed'); } }}>🔁 Rematch</button>}
-          {online ? <button className="hot" onClick={() => { if (confirm('Leave this game for good?')) leaveRoom(true); }}>Leave</button> : <button className="hot" onClick={startGame}>New</button>}
+          {!spectator && <button onClick={resign} disabled={over || waiting}>🏳 Resign</button>}
+          {online && over && !spectator && <button className="hot" onClick={async () => { try { await rematch(roomCode!); const r = await fetchRoom(roomCode!); if (r) { rebuild(r.moves || []); setRoom(r); } } catch (e: any) { flash(e.message || 'Rematch failed'); } }}>🔁 Rematch</button>}
+          {online ? <button className="hot" onClick={() => { if (spectator || confirm('Leave this game for good?')) leaveRoom(true); }}>{spectator ? 'Stop watching' : 'Leave'}</button> : <button className="hot" onClick={startGame}>New</button>}
         </div>
       </div>
-      {waiting && roomCode && (
+      {waiting && roomCode && !spectator && (
         <div className="modal"><div className="box">
           <p>Share this code with your friend</p>
           <div className="bigcode">{roomCode}</div>

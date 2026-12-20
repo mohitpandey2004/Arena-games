@@ -4,6 +4,7 @@ import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { sfx } from './sound';
+import { useTheme } from './themes';
 import { Backdrop, Podium } from './Backdrop';
 import { HEX, LState, RING, SAFE, YARD_CENTER, cellXZ } from './ludoEngine';
 
@@ -25,6 +26,7 @@ const mix = (hex: string, w: number) => '#' + new THREE.Color(hex).lerp(new THRE
 const tileGeo = new RoundedBoxGeometry(0.92, 0.07, 0.92, 3, 0.03);
 
 function Board() {
+  const th = useTheme().ludo;
   const star = useMemo(() => {
     const c = document.createElement('canvas'); c.width = c.height = 96;
     const g = c.getContext('2d')!;
@@ -40,10 +42,10 @@ function Board() {
     return new THREE.CanvasTexture(c);
   }, []);
   const mats = useMemo(() => ({
-    tile: new THREE.MeshPhysicalMaterial({ color: '#fffdf6', roughness: 0.35, clearcoat: 0.5 }),
+    tile: new THREE.MeshPhysicalMaterial({ color: th.tile, roughness: 0.35, clearcoat: 0.5 }),
     col: HEX.map((h) => new THREE.MeshPhysicalMaterial({ color: h, roughness: 0.3, clearcoat: 0.8, emissive: h, emissiveIntensity: 0.18 })),
     lightCol: HEX.map((h) => new THREE.MeshPhysicalMaterial({ color: mix(h, 0.55), roughness: 0.3, clearcoat: 0.8 })),
-  }), []);
+  }), [th.tile]);
   const tris = useMemo(() => {
     const mk = (pts: number[]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.computeVertexNormals(); return g; };
     const y = 0.125;
@@ -56,14 +58,14 @@ function Board() {
   for (let c = 0; c < 4; c++) for (let k = 0; k < 5; k++) { const [x, z] = cellXZ(c, 51 + k, 0); homeCells.push({ x, z, c }); }
   const yardPlate = useMemo(() => new RoundedBoxGeometry(6, 0.08, 6, 3, 0.12), []);
   const yardInner = useMemo(() => new RoundedBoxGeometry(4.5, 0.06, 4.5, 3, 0.35), []);
-  const gold = <meshStandardMaterial color="#d9a93a" metalness={0.95} roughness={0.25} />;
+  const gold = <meshStandardMaterial color={th.frame} metalness={0.95} roughness={0.25} />;
   return (
     <group>
-      <mesh position={[0, -0.3, 0]} receiveShadow><boxGeometry args={[16.8, 0.6, 16.8]} /><meshStandardMaterial color="#10121a" metalness={0.7} roughness={0.35} /></mesh>
+      <mesh position={[0, -0.3, 0]} receiveShadow><boxGeometry args={[16.8, 0.6, 16.8]} /><meshStandardMaterial color={th.under} metalness={0.7} roughness={0.35} /></mesh>
       <mesh position={[0, 0.03, 0]}><boxGeometry args={[16.3, 0.1, 16.3]} />{gold}</mesh>
       {[[-8.15, -8.15], [8.15, -8.15], [8.15, 8.15], [-8.15, 8.15]].map(([x, z], i) => (
         <mesh key={i} position={[x, 0.12, z]}><sphereGeometry args={[0.28, 20, 14]} />{gold}</mesh>))}
-      <mesh position={[0, 0.07, 0]} receiveShadow><boxGeometry args={[15.3, 0.08, 15.3]} /><meshPhysicalMaterial color="#f7f1e3" roughness={0.5} clearcoat={0.4} /></mesh>
+      <mesh position={[0, 0.07, 0]} receiveShadow><boxGeometry args={[15.3, 0.08, 15.3]} /><meshPhysicalMaterial color={th.base} roughness={0.5} clearcoat={0.4} /></mesh>
       {YARD_CENTER.map(([x, z], c) => (
         <group key={c} position={[x, 0.1, z]}>
           <mesh geometry={yardPlate} material={mats.col[c]} />

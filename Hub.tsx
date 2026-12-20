@@ -14,9 +14,10 @@ interface Props {
   onSound: () => void;
   onOpen: (g: GameDef['id']) => void;
   onJoinCode: (game: GameDef['id'], code: string) => void;
+  onWatch: (game: GameDef['id'], code: string) => void;
 }
 
-export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoinCode }: Props) {
+export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoinCode, onWatch }: Props) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<'games' | 'board' | 'me'>('games');
@@ -25,13 +26,14 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
   const [toast, setToast] = useState<string | null>(null);
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
-  const join = async () => {
+  const join = async (watch = false) => {
     const c = code.trim().toUpperCase();
     if (c.length < 4) { flash('Enter the room code'); return; }
     setBusy(true);
     try {
       const r = await fetchRoom(c);
       if (!r) flash('Room not found');
+      else if (watch) { if (r.status === 'finished') flash('That game has ended'); else onWatch(((r as any).game === 'ludo' ? 'ludo' : 'chess'), c); }
       else onJoinCode(((r as any).game === 'ludo' ? 'ludo' : 'chess'), c);
     } catch { flash('Could not check the code'); }
     setBusy(false);
@@ -84,7 +86,8 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
           <div className="joinrow">
             <input className="inp code" value={code} maxLength={5} placeholder="CODE"
               onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-            <button className="primary sm" disabled={busy} onClick={join}>{busy ? '…' : 'Join'}</button>
+            <button className="primary sm" disabled={busy} onClick={() => join(false)}>{busy ? '…' : 'Join'}</button>
+            <button className="ghost watch" disabled={busy} onClick={() => join(true)}>👁 Watch</button>
           </div>
         </div>
 

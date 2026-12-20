@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PieceData, squareToXZ } from './game';
 import { PieceMesh } from './pieces';
 import { Backdrop } from './Backdrop';
+import { useTheme } from './themes';
 
 export interface SceneProps {
   pieces: PieceData[];
@@ -20,8 +21,6 @@ export interface SceneProps {
 }
 
 const files = 'abcdefgh';
-const LIGHT = '#e9dcc3';
-const DARK = '#3b2f2a';
 
 function labelTexture(text: string) {
   const c = document.createElement('canvas'); c.width = c.height = 64;
@@ -74,11 +73,12 @@ function Mark({ sq, color, opacity = 0.55 }: { sq: string; color: string; opacit
 
 export default function Scene(p: SceneProps) {
   const high = p.quality === 'high';
+  const th = useTheme().chess;
   const squares = useMemo(() => {
     const out: { sq: string; color: string }[] = [];
-    for (let f = 0; f < 8; f++) for (let r = 1; r <= 8; r++) out.push({ sq: files[f] + r, color: (f + r) % 2 === 0 ? DARK : LIGHT });
+    for (let f = 0; f < 8; f++) for (let r = 1; r <= 8; r++) out.push({ sq: files[f] + r, color: (f + r) % 2 === 0 ? th.dark : th.light });
     return out;
-  }, []);
+  }, [th]);
   const camZ = p.viewFrom === 'w' ? 9.5 : -9.5;
 
   const [ck, setCk] = useState(0);
@@ -116,7 +116,7 @@ export default function Scene(p: SceneProps) {
         </mesh>
         <mesh position={[0, -0.36, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <torusGeometry args={[6.9, 0.05, 12, 96]} />
-          <meshStandardMaterial color="#ff6a00" emissive="#ff6a00" emissiveIntensity={2.2} />
+          <meshStandardMaterial color={th.edge} emissive={th.edge} emissiveIntensity={2.2} />
         </mesh>
         {/* frame */}
         <mesh position={[0, -0.22, 0]} receiveShadow>
@@ -125,7 +125,7 @@ export default function Scene(p: SceneProps) {
         </mesh>
         <mesh position={[0, -0.105, 0]}>
           <boxGeometry args={[8.5, 0.02, 8.5]} />
-          <meshStandardMaterial color="#ff6a00" emissive="#ff6a00" emissiveIntensity={1.2} />
+          <meshStandardMaterial color={th.edge} emissive={th.edge} emissiveIntensity={1.2} />
         </mesh>
         {squares.map((s) => <Square key={s.sq} sq={s.sq} color={s.color} onSquare={p.onSquare} />)}
         <Labels flip={p.viewFrom === 'b'} />

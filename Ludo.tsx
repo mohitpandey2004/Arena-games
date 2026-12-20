@@ -3,11 +3,12 @@ import LudoScene from './LudoScene';
 import { FIRE_ARENA_URL } from './config';
 import { COLORS, HEX, LState, applyMove, botPick, initState, legalMoves, mustPass, passTurn } from './ludoEngine';
 import { Room, fetchRoom, getName, ludoCommit, ludoCreate, ludoJoin, ludoRoll, ludoStart, rematch, saveLudoRoom, saveName, savedLudoRoom, supabase } from './online';
+import ThemePicker from './ThemePicker';
 import { sfx } from './sound';
 import { useComms } from './comms';
 
 interface Props {
-  quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; initialCode?: string;
+  quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; initialCode?: string; watchCode?: string;
   sound: boolean; onSound: () => void;
 }
 
@@ -19,7 +20,8 @@ const darker = (h: string) => {
   return '#' + ch((n >> 16) & 255) + ch((n >> 8) & 255) + ch(n & 255);
 };
 
-export default function Ludo({ quality, onQuality, onBack, initialCode, sound, onSound }: Props) {
+export default function Ludo({ quality, onQuality, onBack, initialCode, watchCode, sound, onSound }: Props) {
+  const [spectator, setSpectator] = useState(false);
   const [screen, setScreen] = useState<'menu' | 'game'>('menu');
   const [mode, setMode] = useState<'cpu' | 'online'>('cpu');
   const [tab, setTab] = useState<'cpu' | 'friends'>(initialCode ? 'friends' : 'cpu');
@@ -84,7 +86,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   const moves = useMemo(() => (myTurn && st.dice !== null && !pass ? legalMoves(st, st.dice) : []), [myTurn, st, pass]);
   const canRoll = myTurn && st.dice === null;
   const myName = (room?.names?.[String(me)] || name || 'Player');
-  const comms = useComms(online ? roomCode : null, me, myName, chatOpen);
+  const comms = useComms(online && !spectator ? roomCode : null, me, myName, chatOpen);
 
   // ---- actions ----
   const rollLocal = () => {
@@ -224,6 +226,17 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     reset(s); if (s.dice) setShown(s.dice);
     setRoom(r); setScreen('game'); sfx.pop();
   };
+  const enterWatch = async (code: string) => {
+    try {
+      const r = await fetchRoom(code);
+      if (!r) throw new Error('Room not found');
+      setSpectator(true); setMode('online'); setMe(-1); setRoomCode(code); sent.current = -1;
+      const s = (r.state as unknown as LState) || initState([0, 2]);
+      reset(s); if (s.dice) setShown(s.dice);
+      setRoom(r); setScreen('game');
+    } catch (e: any) { flash(e.message || 'Could not open'); onBack(); }
+  };
+  useEffect(() => { if (watchCode) enterWatch(watchCode); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const doCreate = async () => {
     const n = name.trim() || 'Player'; saveName(n); setBusy(true);
     try { const r = await ludoCreate(n, players); await enter(r.code, r.seat); } catch (e: any) { flash(e.message || 'Could not create room'); }
@@ -251,6 +264,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
   const [saved, setSaved] = useState<string | null>(savedLudoRoom());
   const leave = (forget = true) => {
     if (comms.voiceOn) comms.toggleVoice();
+    if (spectator) { forget = true; setSpectator(false); }
     if (forget) { saveLudoRoom(null); setSaved(null); } else setSaved(roomCode);
     setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); setChatOpen(false); setEmojiOpen(false);
   };
@@ -290,6 +304,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
     return `Computer (${COLORS[c]})`;
   };
   const status = (() => {
+    if (waiting && spectator) return 'Waiting for players…';
     if (waiting) return `Waiting for friends… (${Object.keys(room?.names || {}).length}/${room?.max_players || 2})`;
     if (st.winner !== null) return st.winner === me ? 'You win! 🎉' : `${nameOf(st.winner)} wins`;
     if (st.turn === me) {
@@ -315,6 +330,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
           <button className={lockView ? 'on' : ''} onClick={() => setView(true)}>🔒 Stable</button>
           <button className={!lockView ? 'on' : ''} onClick={() => setView(false)}>🔄 Free rotate</button>
         </div>
+        <label className="lbl">Board theme</label>
+        <ThemePicker />
         <label className="lbl">Dice animation</label>
         <div className="seg">
           <button className={rollStyle === 'roll' ? 'on' : ''} onClick={() => setDice('roll')}>🎲 Rolling</button>
@@ -399,7 +416,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
           </div>))}
       </div>
 
-      {online && (
+      {spectator && <div className="spec-tag">👁 Watching</div>}
+      {online && !spectator && (
         <div className="rail">
           <button onClick={() => { setChatOpen(true); setEmojiOpen(false); comms.clearUnread(); }}>💬{comms.unread > 0 && <span className="badge">{comms.unread}</span>}</button>
           <button className={comms.voiceOn ? 'live' : ''} onClick={async () => { await comms.toggleVoice(); }}>{comms.voiceOn ? '🎙' : '🔇'}</button>
@@ -418,8 +436,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
         <div className="btns">
           <button className="hot big" disabled={!canRoll} onClick={tapRoll}>🎲 Roll</button>
           <button onClick={() => setSettings(true)}>⚙</button>
-          {online && st.winner !== null && <button className="hot" onClick={async () => { try { await rematch(roomCode!); const rr = await fetchRoom(roomCode!); if (rr?.state) { reset(rr.state as unknown as LState); sent.current = -1; autoSeat.current = -1; setRoom(rr); } } catch (e: any) { flash(e.message || 'Rematch failed'); } }}>🔁 Rematch</button>}
-          {online ? <button onClick={() => { if (confirm('Leave this game for good?')) leave(true); }}>Leave</button> : <button onClick={startCpu}>New game</button>}
+          {online && !spectator && st.winner !== null && <button className="hot" onClick={async () => { try { await rematch(roomCode!); const rr = await fetchRoom(roomCode!); if (rr?.state) { reset(rr.state as unknown as LState); sent.current = -1; autoSeat.current = -1; setRoom(rr); } } catch (e: any) { flash(e.message || 'Rematch failed'); } }}>🔁 Rematch</button>}
+          {online ? <button onClick={() => { if (spectator || confirm('Leave this game for good?')) leave(true); }}>{spectator ? 'Stop watching' : 'Leave'}</button> : <button onClick={startCpu}>New game</button>}
         </div>
       </div>
 
@@ -439,7 +457,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, sound, o
         </div>
       )}
 
-      {waiting && roomCode && (
+      {waiting && roomCode && !spectator && (
         <div className="modal"><div className="box">
           <p>Share this code with your friends</p>
           <div className="bigcode">{roomCode}</div>

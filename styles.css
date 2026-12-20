@@ -172,3 +172,20 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .panel-box .sub.small{font-size:11px;opacity:.7}
 .panel-box .err{color:#ff7a6a;font-size:13px}
 .panel-box .lbl-list{max-height:none}
+
+.statgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.statgrid div{background:rgba(255,255,255,.06);border-radius:12px;padding:9px 2px;text-align:center}
+.statgrid b{display:block;font-size:18px;color:#ffd23a}
+.statgrid small{font-size:10px;opacity:.75}
+.badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.badge{background:rgba(255,255,255,.05);border-radius:14px;padding:10px 4px;text-align:center;opacity:.38;filter:grayscale(1)}
+.badge.got{opacity:1;filter:none;background:linear-gradient(135deg,rgba(255,170,30,.25),rgba(255,90,30,.2));border:1px solid rgba(255,190,60,.6)}
+.badge span{font-size:26px;display:block}
+.badge small{font-size:11px;font-weight:700;display:block;margin-top:2px}
+.badge i{display:block;font-size:9px;opacity:.7;font-style:normal;margin-top:2px;line-height:1.2}
+
+.seg.themes{flex-wrap:wrap}
+.seg.themes button{flex:1 1 40%;font-size:13px!important;padding:9px 4px!important}
+
+.ghost.watch{width:auto;padding:0 14px;margin:0;white-space:nowrap}
+.spec-tag{position:absolute;left:50%;transform:translateX(-50%);top:max(150px,calc(env(safe-area-inset-top) + 138px));background:rgba(20,22,32,.85);border:1px solid #6a8cff;color:#b9c8ff;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;z-index:5}
