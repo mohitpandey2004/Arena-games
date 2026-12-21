@@ -162,6 +162,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
   const tStart = useRef(Date.now());
   const autoSeat = useRef(-1);
   const busyAuto = useRef(false);
+  const [botOn, setBotOn] = useState(false);
+  const takeOver = () => { autoSeat.current = -1; setBotOn(false); tStart.current = Date.now(); setLeft(TURN_SECS); };
   useEffect(() => { tStart.current = Date.now(); setLeft(TURN_SECS); }, [st.seq, waiting, screen]);
   useEffect(() => {
     if (!online || screen !== 'game' || waiting || st.winner !== null) return;
@@ -170,6 +172,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
       const el = (Date.now() - tStart.current) / 1000;
       const rem = Math.max(0, Math.ceil(TURN_SECS - el));
       setLeft(rem);
+      setBotOn(autoSeat.current === meRef.current && meRef.current >= 0);
       if (cur.turn === meRef.current && rem <= 5 && rem > 0) sfx.tick();
       const mine = cur.turn === meRef.current;
       const others = cur.seats.filter((c) => c !== cur.turn).sort((a, b) => a - b);
@@ -403,7 +406,10 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
           </>)}
           {toast && <div className="toast">{toast}</div>}
         </div>
-        {settingsSheet}
+        {botOn && online && !spectator && st.winner === null && !waiting && (
+        <div className="botban"><span>🤖 Bot is playing for you</span><button onClick={takeOver}>I'm back ▶</button></div>
+      )}
+      {settingsSheet}
       </div>
     );
   }

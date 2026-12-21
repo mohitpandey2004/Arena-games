@@ -364,3 +364,6 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .resume{width:100%;max-width:420px;padding:13px;border-radius:14px;border:2px solid #7dffb0;background:linear-gradient(#1f9d57,#0f6d3a);color:#fff;font-weight:800;font-size:15px;box-shadow:0 0 18px rgba(60,220,130,.45)}
 .resume b{letter-spacing:3px;margin-left:6px}
 .app.carrom .menu .panel .joinrow{margin-bottom:4px}
+
+.botban{position:absolute;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-radius:16px;background:linear-gradient(135deg,#2b1b52,#14102c);border:1.5px solid #ffb02e;box-shadow:0 6px 22px rgba(0,0,0,.55),0 0 18px rgba(255,170,30,.35);font-weight:700;font-size:14px}
+.botban button{padding:10px 16px;border-radius:12px;border:0;background:linear-gradient(#ffd34e,#ff9a1a);color:#3a1d00;font-weight:800;font-size:14px;white-space:nowrap}
