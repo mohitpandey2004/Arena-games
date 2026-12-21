@@ -17,6 +17,7 @@ export interface Ctl {
   onMove: (x: number, z: number) => void;
   onUp: () => void;
   events: Ev[];
+  cam: { el: number; yaw: number; zoom: number; base: number; multi: boolean };   // camera: elevation (rad), extra yaw, zoom, base yaw (pi for the 2nd online player)
 }
 
 // ---------- board texture (warm wood, orange-brown lines, red baseline circles, rosette centre) ----------
@@ -251,21 +252,51 @@ function Fx({ ctl }: { ctl: Ctl }) {
 
 function Rig({ ctl }: { ctl: Ctl }) {
   const { camera, size } = useThree();
-  const base = useRef(new THREE.Vector3());
+  const cur = useRef({ el: ctl.cam.el, yaw: ctl.cam.yaw, zoom: ctl.cam.zoom });
+  const dist = useRef(10);
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
     cam.fov = 40;
     const t = Math.tan((cam.fov * Math.PI) / 360);
-    const d = Math.max(6.2 / (t * Math.min(aspect, 1.2)), 6.4 / t);
-    const el = (88 * Math.PI) / 180;
-    base.current.set(0, Math.sin(el) * d, Math.cos(el) * d);
-    cam.position.copy(base.current); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix();
+    dist.current = Math.max(6.2 / (t * Math.min(aspect, 1.2)), 6.4 / t);
+    cam.updateProjectionMatrix();
   }, [camera, size]);
-  useFrame(() => {
-    if (ctl.shake > 0.002) { camera.position.set(base.current.x + (Math.random() - 0.5) * ctl.shake, base.current.y, base.current.z + (Math.random() - 0.5) * ctl.shake); ctl.shake *= 0.86; }
-    else if (ctl.shake !== 0) { camera.position.copy(base.current); ctl.shake = 0; }
+  useFrame((_, dt) => {
+    const c = ctl.cam, k = Math.min(1, dt * 7), u = cur.current;
+    u.el += (c.el - u.el) * k; u.yaw += (c.yaw - u.yaw) * k; u.zoom += (c.zoom - u.zoom) * k;
+    const th = u.yaw + c.base, d = dist.current * u.zoom, ce = Math.cos(u.el);
+    let sx = 0, sz = 0;
+    if (ctl.shake > 0.002) { sx = (Math.random() - 0.5) * ctl.shake; sz = (Math.random() - 0.5) * ctl.shake; ctl.shake *= 0.86; } else ctl.shake = 0;
+    camera.position.set(Math.sin(th) * ce * d + sx, Math.sin(u.el) * d, Math.cos(th) * ce * d + sz);
+    camera.lookAt(0, -0.2, 0);
   });
+  return null;
+}
+
+/** two-finger gesture: drag = turn / tilt the board view, pinch = zoom */
+function Orbit({ ctl }: { ctl: Ctl }) {
+  const { gl } = useThree();
+  useEffect(() => {
+    const el = gl.domElement, pts = new Map<number, { x: number; y: number }>();
+    let last: { mx: number; my: number; d: number } | null = null;
+    const metrics = () => { const [a, b] = [...pts.values()]; return { mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+    const down = (e: PointerEvent) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 2) { ctl.cam.multi = true; ctl.aim.on = false; last = metrics(); } };
+    const move = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && last) {
+        const m = metrics();
+        ctl.cam.yaw = Math.max(-1.0, Math.min(1.0, ctl.cam.yaw + (m.mx - last.mx) * 0.005));
+        ctl.cam.el = Math.max(0.62, Math.min(1.54, ctl.cam.el + (m.my - last.my) * 0.005));
+        if (last.d > 10) ctl.cam.zoom = Math.max(0.7, Math.min(1.3, ctl.cam.zoom * (last.d / Math.max(10, m.d))));
+        last = m;
+      }
+    };
+    const up = (e: PointerEvent) => { pts.delete(e.pointerId); if (pts.size < 2) { last = null; } if (pts.size === 0) ctl.cam.multi = false; };
+    el.addEventListener('pointerdown', down, true); el.addEventListener('pointermove', move, true);
+    el.addEventListener('pointerup', up, true); el.addEventListener('pointercancel', up, true);
+    return () => { el.removeEventListener('pointerdown', down, true); el.removeEventListener('pointermove', move, true); el.removeEventListener('pointerup', up, true); el.removeEventListener('pointercancel', up, true); };
+  }, [gl, ctl]);
   return null;
 }
 
@@ -279,6 +310,13 @@ function Board() {
   return (
     <group>
       <mesh position={[0, -0.36, 0]}><boxGeometry args={[11.8, 0.6, 11.8]} />{navy}</mesh>
+      {/* gold trim round the base + soft ground shadow (visible in 3D views) */}
+      <mesh position={[0, -0.3, 0]}><boxGeometry args={[11.92, 0.07, 11.92]} />{gold}</mesh>
+      <mesh position={[0, -0.8, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[19, 19]} /><meshBasicMaterial map={shadowTex} transparent opacity={0.8} depthWrite={false} /></mesh>
+      {[-1, 1].map((sg) => (<group key={'trim' + sg}>
+        <mesh position={[0, 0.236, sg * 5.03]}><boxGeometry args={[10.1, 0.025, 0.05]} />{gold}</mesh>
+        <mesh position={[sg * 5.03, 0.236, 0]}><boxGeometry args={[0.05, 0.025, 10.1]} />{gold}</mesh>
+      </group>))}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10.04, 10.04]} /><meshPhysicalMaterial map={tex} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.4} /></mesh>
       {rails.map(([x, z, r], i) => <mesh key={i} geometry={rail} position={[x, 0.06, z]} rotation={[0, r, 0]} >{navy}</mesh>)}
       {/* golden corner brackets */}
@@ -289,6 +327,7 @@ function Board() {
         <group key={'p' + i} position={[px * 1.0, 0, py * 1.0]}>
           <mesh position={[0, 0.34, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.52, 40]} /><meshBasicMaterial color="#050507" /></mesh>
           <mesh position={[0, 0.341, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.46, 0.52, 40]} /><meshBasicMaterial color="#17171c" /></mesh>
+          <mesh position={[0, 0.345, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.52, 0.6, 40]} />{gold}</mesh>
         </group>))}
     </group>
   );
@@ -301,9 +340,10 @@ export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boole
   const up = () => { if (dragging.current) { dragging.current = false; ctl.onUp(); } };
   void BASE_Y; void BASE_X;
   return (
-    <Canvas flat shadows={false} dpr={[1, 1.5]} camera={{ fov: 40, near: 2, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+    <Canvas flat shadows={false} dpr={[1, 1.5]} camera={{ fov: 40, near: 1.5, far: 90, position: [0, 12, 3] }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
       <Env />
       <Rig ctl={ctl} />
+      <Orbit ctl={ctl} />
       <ambientLight intensity={0.9} />
       <hemisphereLight args={['#ffffff', '#886644', 0.5]} />
       <directionalLight position={[-3, 14, 4]} intensity={1.5} castShadow={false} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02}

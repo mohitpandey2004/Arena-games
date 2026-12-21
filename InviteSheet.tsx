@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FriendRow, friendsList, getSession, inviteSend } from './online';
 
-export default function InviteSheet({ game, code, onClose }: { game: 'chess' | 'ludo'; code: string; onClose: () => void }) {
+export default function InviteSheet({ game, code, onClose }: { game: 'chess' | 'ludo' | 'carrom'; code: string; onClose: () => void }) {
   const [rows, setRows] = useState<FriendRow[] | null>(null);
   const [sent, setSent] = useState<string[]>([]);
   const [err, setErr] = useState('');

@@ -37,6 +37,8 @@ export default function App() {
   });
   const [ludoCode, setLudoCode] = useState(ludoParam);
   const [ludoKey, setLudoKey] = useState(0);
+  const [carromCode, setCarromCode] = useState('');
+  const [carromKey, setCarromKey] = useState(0);
 
   // friend panel
   const [friendOpen, setFriendOpen] = useState(() => !!chessParam);
@@ -229,8 +231,9 @@ export default function App() {
   // friend invite accepted from the global banner (works from any screen)
   useEffect(() => {
     const h = (e: Event) => {
-      const { game, code } = (e as CustomEvent).detail as { game: 'chess' | 'ludo'; code: string };
-      if (game === 'ludo') { setLudoWatch(''); setLudoCode(code); setLudoKey((k) => k + 1); setView('ludo'); }
+      const { game, code } = (e as CustomEvent).detail as { game: 'chess' | 'ludo' | 'carrom'; code: string };
+      if (game === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); setView('carrom'); }
+      else if (game === 'ludo') { setLudoWatch(''); setLudoCode(code); setLudoKey((k) => k + 1); setView('ludo'); }
       else { setJoinCode(code); setFriendOpen(true); setScreen('menu'); setView('chess'); }
     };
     window.addEventListener('ag-join', h);
@@ -396,15 +399,15 @@ export default function App() {
         quality={quality} sound={sound}
         onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}
         onSound={() => setSoundState(!sound)}
-        onOpen={(g) => { if (g === 'ludo') setLudoCode(''); setView(g); }}
+        onOpen={(g) => { if (g === 'ludo') setLudoCode(''); if (g === 'carrom') setCarromCode(''); setView(g); }}
         onWatch={(g, code) => { if (g === 'ludo') setLudoWatch(code); else setWatchChess(code); setView(g); }}
-        onJoinCode={(g, code) => { if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
+        onJoinCode={(g, code) => { if (g === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); } else if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
       />
     );
   }
 
   if (view === 'carrom') {
-    return <Carrom quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => setView('hub')} sound={sound} onSound={() => setSoundState(!sound)} />;
+    return <Carrom key={carromKey} initialCode={carromCode || undefined} quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setCarromCode(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (view === 'ludo') {

@@ -245,3 +245,21 @@ export function chooseShot(g: GState, side: Side, level: Level): Shot {
 }
 export { baseYFor as _unused };
 function baseYFor(s: Side) { return s === 'W' ? BASE_Y : -BASE_Y; }
+
+
+// ---------------- online wire format ----------------
+export interface Wire { c: number[][]; pb: { W: number[]; B: number[] }; q: GState['queen']; qp: Side | null }
+export const packG = (g: GState): Wire => ({
+  c: g.coins.map((c) => [c.id, Math.round(c.x * 1000) / 1000, Math.round(c.y * 1000) / 1000, c.alive ? 1 : 0]),
+  pb: { W: [...g.pocketedBy.W], B: [...g.pocketedBy.B] }, q: g.queen, qp: g.queenPendingFor,
+});
+/** copies the server's positions into the SAME coin objects (the 3D scene keeps references to them) */
+export function unpackG(g: GState, w: Wire | undefined | null) {
+  if (!w) return;
+  for (const [id, x, y, a] of w.c) { const c = g.coins.find((k) => k.id === id); if (c) { c.x = x; c.y = y; c.alive = a === 1; c.vx = c.vy = 0; } }
+  g.pocketedBy = { W: [...w.pb.W], B: [...w.pb.B] }; g.queen = w.q; g.queenPendingFor = w.qp;
+}
+export const resetGame = (g: GState) => {
+  const f = newGame(); g.coins.forEach((c, i) => { const n = f.coins[i]; c.x = n.x; c.y = n.y; c.vx = c.vy = 0; c.alive = true; });
+  g.pocketedBy = { W: [], B: [] }; g.queen = 'board'; g.queenPendingFor = null; g.winner = null;
+};

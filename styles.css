@@ -353,3 +353,14 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .vsw.on{background:#1d9b5b}.vsw.on i{left:25px}
 .vsw.spk{width:44px;height:44px;border-radius:50%;font-size:20px;background:#7a2a2a}
 .vsw.spk.on{background:#1d9b5b}
+
+/* ---- carrom: camera pill, friend tabs, resume ---- */
+.vpill{position:absolute;right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 112px);z-index:6;padding:8px 13px;border-radius:999px;border:2px solid #ffe08a;background:linear-gradient(#ffd34e,#ff9a1a);color:#4a2400;font-weight:800;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
+.seg.mtabs{margin-bottom:4px}
+.seg.mtabs button{padding:11px 6px;font-weight:700}
+.app.carrom .panel{gap:4px;padding:8px 12px}
+.app.carrom .panel .seg button{padding:7px 6px}
+.app.carrom .panel .seg.mtabs button{padding:10px 6px}
+.resume{width:100%;max-width:420px;padding:13px;border-radius:14px;border:2px solid #7dffb0;background:linear-gradient(#1f9d57,#0f6d3a);color:#fff;font-weight:800;font-size:15px;box-shadow:0 0 18px rgba(60,220,130,.45)}
+.resume b{letter-spacing:3px;margin-left:6px}
+.app.carrom .menu .panel .joinrow{margin-bottom:4px}

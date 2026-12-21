@@ -15,5 +15,5 @@ export const GAMES: GameDef[] = [
   { id: 'ludo', title: 'Ludo 3D', tagline: 'Roll the dice and race home. Play with up to 3 friends.', icon: '🎲',
     from: '#1a1030', to: '#e53935', chips: ['🤖 Computer', '👥 2–4 players'] },
   { id: 'carrom', title: 'Carrom 3D', tagline: 'Flick the striker, pocket your coins, cover the Queen.', icon: '🎯',
-    from: '#2a1808', to: '#d99a2b', chips: ['🤖 Computer', '👥 Online soon'] },
+    from: '#2a1808', to: '#d99a2b', chips: ['🤖 Computer', '👥 Friend (room code)'] },
 ];

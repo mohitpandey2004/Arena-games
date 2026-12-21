@@ -47,8 +47,8 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
     try {
       const r = await fetchRoom(c);
       if (!r) flash('Room not found');
-      else if (watch) { if (r.status === 'finished') flash('That game has ended'); else onWatch(((r as any).game === 'ludo' ? 'ludo' : 'chess'), c); }
-      else onJoinCode(((r as any).game === 'ludo' ? 'ludo' : 'chess'), c);
+      else if (watch) { if (r.status === 'finished') flash('That game has ended'); else if ((r as any).game === 'carrom') flash('Watching is not available in Carrom yet'); else onWatch(((r as any).game === 'ludo' ? 'ludo' : 'chess'), c); }
+      else onJoinCode(((r as any).game === 'ludo' ? 'ludo' : (r as any).game === 'carrom' ? 'carrom' : 'chess'), c);
     } catch { flash('Could not check the code'); }
     setBusy(false);
   };

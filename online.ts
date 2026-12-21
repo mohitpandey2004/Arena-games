@@ -146,7 +146,7 @@ export async function getMyStats(): Promise<MyStats | null> {
 
 // ---------- Friends + invites (logged-in players only) ----------
 export interface FriendRow { id: string; name: string; kind: 'friend' | 'incoming' | 'outgoing' }
-export interface InviteRow { id: number; from_name: string; game: 'chess' | 'ludo'; room_code: string }
+export interface InviteRow { id: number; from_name: string; game: 'chess' | 'ludo' | 'carrom'; room_code: string }
 const rpc = async (fn: string, args: Record<string, unknown>) => {
   const { data, error } = await supabase.rpc(fn, { p_session: getSession(), ...args });
   if (error) throw new Error(error.message);
@@ -156,6 +156,37 @@ export const friendCode = async () => (await rpc('friend_code', {})) as string;
 export const friendAdd = async (code: string) => (await rpc('friend_add', { p_code: code })) as string;
 export const friendsList = async () => ((await rpc('friends_list', {})) || []) as FriendRow[];
 export const friendRespond = async (id: string, accept: boolean) => { await rpc('friend_respond', { p_other: id, p_accept: accept }); };
-export const inviteSend = async (friend: string, game: 'chess' | 'ludo', room: string) => { await rpc('invite_send', { p_friend: friend, p_game: game, p_room: room }); };
+export const inviteSend = async (friend: string, game: 'chess' | 'ludo' | 'carrom', room: string) => { await rpc('invite_send', { p_friend: friend, p_game: game, p_room: room }); };
 export const invitesGet = async () => ((await rpc('invites_get', {})) || []) as InviteRow[];
 export const inviteDismiss = async (id: number) => { await rpc('invite_dismiss', { p_id: id }); };
+
+// ---------- Carrom (online, 2 players) ----------
+export async function carromCreate(name: string) {
+  const { data, error } = await supabase.rpc('carrom_create_room', { p_token: getToken(), p_name: name });
+  if (error) throw new Error(error.message);
+  return data as { code: string; seat: number };
+}
+export async function carromJoin(code: string, name: string) {
+  const { data, error } = await supabase.rpc('carrom_join_room', { p_code: code, p_token: getToken(), p_name: name });
+  if (error) throw new Error(error.message);
+  return data as { code: string; seat: number };
+}
+export async function carromCommit(code: string, state: unknown) {
+  const { data, error } = await supabase.rpc('carrom_commit', { p_code: code, p_token: getToken(), p_state: state });
+  if (error) throw new Error(error.message);
+  return data as any;
+}
+export async function carromSkip(code: string) {
+  const { data } = await supabase.rpc('carrom_skip', { p_code: code, p_token: getToken() });
+  return data as any;
+}
+export async function carromLeave(code: string) { await supabase.rpc('carrom_leave', { p_code: code, p_token: getToken() }); }
+export async function carromRematch(code: string) {
+  const { data, error } = await supabase.rpc('carrom_rematch', { p_code: code, p_token: getToken() });
+  if (error) throw new Error(error.message);
+  return data as any;
+}
+export const saveCarromRoom = (code: string | null) => {
+  try { code ? localStorage.setItem('ag_croom', code) : localStorage.removeItem('ag_croom'); } catch { /* ignore */ }
+};
+export const savedCarromRoom = () => { try { return localStorage.getItem('ag_croom'); } catch { return null; } };
