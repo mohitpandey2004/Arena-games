@@ -122,7 +122,7 @@ function Pieces({ ctl, shadows }: { ctl: Ctl; shadows: boolean }) {
           if (e.t === 'hit') c.shake = Math.max(c.shake, Math.min(0.12, e.v * 0.007));
           else if (e.t === 'pocket' || e.t === 'striker') { c.shake = Math.max(c.shake, 0.14); c.fx.push({ x: e.x ?? 0, y: e.y ?? 0, big: e.k === 'Q' }); }
         }
-        const top = evs.sort((a, b) => b.v - a.v).slice(0, 3);
+        const top = evs.sort((a, b) => b.v - a.v).slice(0, 2);
         for (const e of top) { if (e.t === 'hit') sfx.chit(e.v); else if (e.t === 'wall') sfx.cwall(e.v); else sfx.cpocket(); }
       }
       let mx = 0; for (const b of c.bodies) if (b.alive) mx = Math.max(mx, Math.hypot(b.vx, b.vy));
