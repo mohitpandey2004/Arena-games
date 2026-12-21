@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { build } from './pieces';
 import { faceTex } from './LudoScene';
 import { Backdrop } from './Backdrop';
+import { FpsCap } from './perf';
 
 function Float({ children, pos, speed = 1, phase = 0, spin = 0.4 }: { children: React.ReactNode; pos: [number, number, number]; speed?: number; phase?: number; spin?: number }) {
   const g = useRef<THREE.Group>(null);
@@ -44,8 +45,9 @@ function Rig() {
 
 export default function HubScene({ low }: { low: boolean }) {
   return (
-    <Canvas dpr={low ? 1 : [1, 2]} camera={{ position: [0, 0.5, 13], fov: 55 }} gl={{ antialias: true }}
+    <Canvas dpr={1} camera={{ position: [0, 0.5, 13], fov: 55 }} gl={{ antialias: true }}
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      <FpsCap fps={30} />
       <color attach="background" args={['#0b0820']} />
       <Backdrop />
       <ambientLight intensity={0.9} />
@@ -59,7 +61,7 @@ export default function HubScene({ low }: { low: boolean }) {
       <Float pos={[2.5, 1.3, 0]} speed={0.8} phase={2.4} spin={0}><group scale={0.8}><Die /></group></Float>
       <Float pos={[-1.0, 0.2, 1.5]} speed={1.1} phase={3} spin={0.7}><Piece type="p" color="#ff7a1a" scale={1.1} /></Float>
       <Float pos={[1.2, 0.2, 1.5]} speed={1.0} phase={4} spin={0.6}><Piece type="r" color="#f2e8d5" scale={1.0} /></Float>
-      {!low && <Sparkles count={70} scale={[18, 10, 10]} size={3.2} speed={0.35} color="#ff8a2a" position={[0, 1, 0]} />}
+      {false && <Sparkles count={70} scale={[18, 10, 10]} size={3.2} speed={0.35} color="#ff8a2a" position={[0, 1, 0]} />}
     </Canvas>
   );
 }

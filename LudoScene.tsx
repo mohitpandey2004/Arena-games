@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Sparkles } from '@react-three/drei';
+import { FpsCap, fpsFor } from './perf';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three-stdlib';
 import { sfx } from './sound';
@@ -276,7 +277,7 @@ function Pawn({ colour, piece, pos, offset, movable, onPick, shadows, dice }: Pa
         <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
           <circleGeometry args={[0.36, 20]} /><meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} />
         </mesh>
-        {cos.trail && shadows !== undefined && <Sparkles ref={trail as any} count={10} scale={[1.2, 1.4, 1.2]} size={6} speed={1.8} color={HEX[colour]} position={[0, 0.6, 0]} />}
+        {cos.trail && shadows && <Sparkles ref={trail as any} count={10} scale={[1.2, 1.4, 1.2]} size={6} speed={1.8} color={HEX[colour]} position={[0, 0.6, 0]} />}
         <group ref={body} scale={1.05}>
           <mesh geometry={pawnGeo} material={mat} castShadow={shadows} />
           <mesh geometry={headGeo} material={mat} position={[0, 0.78, 0]} castShadow={shadows} />
@@ -423,11 +424,12 @@ export default function LudoScene(p: LudoSceneProps) {
         el.addEventListener('webglcontextrestored', () => setCk((k) => k + 1));
       }}
       shadows={high}
-      dpr={p.quality === 'low' ? [1, 1.5] : [1, 2.25]}
+      dpr={p.quality === 'low' ? 1 : p.quality === 'medium' ? [1, 1.5] : [1, 2]}
       camera={{ position: cam, fov: portrait ? 58 : 40 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ position: 'absolute', inset: 0 }}
     >
+      <FpsCap fps={fpsFor(p.quality)} />
       <color attach="background" args={['#0b0820']} />
       <Backdrop />
       <Podium y={-0.85} r={12} />
@@ -445,7 +447,7 @@ export default function LudoScene(p: LudoSceneProps) {
       {p.st.winner === null && <TurnGlow colour={p.st.turn} />}
       {p.st.winner !== null && <Confetti />}
       {p.st.seats.map((c) => (<pointLight key={c} position={[YARD_CENTER[c][0] * 1.2, 3, YARD_CENTER[c][1] * 1.2]} color={HEX[c]} intensity={c === p.st.turn ? 26 : 8} distance={10} />))}
-      {p.quality !== 'low' && <><Sparkles count={50} scale={[24, 9, 24]} size={3} speed={0.4} color="#ff8a2a" position={[0, 4, 0]} /><Sparkles count={40} scale={[24, 9, 24]} size={3} speed={0.3} color="#9a7cff" position={[0, 5, 0]} /></>}
+      {high && <><Sparkles count={50} scale={[24, 9, 24]} size={3} speed={0.4} color="#ff8a2a" position={[0, 4, 0]} /><Sparkles count={40} scale={[24, 9, 24]} size={3} speed={0.3} color="#9a7cff" position={[0, 5, 0]} /></>}
       <OrbitControls makeDefault enabled={!p.lockView || p.idle} enablePan={false} minDistance={10} maxDistance={46} minPolarAngle={0.3} maxPolarAngle={1.35}
         enableDamping dampingFactor={0.08} autoRotate={p.idle} autoRotateSpeed={0.6} />
     </Canvas>

@@ -301,7 +301,7 @@ export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boole
   const up = () => { if (dragging.current) { dragging.current = false; ctl.onUp(); } };
   void BASE_Y; void BASE_X;
   return (
-    <Canvas flat shadows={false} dpr={[1, 2]} camera={{ fov: 40, near: 2, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+    <Canvas flat shadows={false} dpr={[1, 1.5]} camera={{ fov: 40, near: 2, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
       <Env />
       <Rig ctl={ctl} />
       <ambientLight intensity={0.9} />

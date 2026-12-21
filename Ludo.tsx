@@ -206,7 +206,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${roomCode}` },
         (p) => { if (alive && p.new && (p.new as Room).code) take(p.new as Room); })
       .subscribe();
-    const iv = setInterval(pull, 2500);
+    const iv = setInterval(pull, 4000);
     return () => { alive = false; clearInterval(iv); supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online, roomCode]);
@@ -301,6 +301,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
     } catch { /* cancelled */ }
   };
 
+  const [, bump] = useState(0);
+  useEffect(() => { if (!comms.msgs.length) return; const t = setTimeout(() => bump((n) => n + 1), 6100); return () => clearTimeout(t); }, [comms.msgs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const nameOf = (c: number) => {
     if (c === me) return 'You';
     if (online) return room?.names?.[String(c)] || 'Friend';
@@ -412,12 +414,23 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
         <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
       </div>
       <div className={'status' + (st.winner !== null ? ' end' : '')}>{status}</div>
-      {online && !waiting && st.winner === null && <div className={'timer' + (left <= 10 ? ' low' : '')} style={{ borderColor: HEX[st.turn] }}>⏱ {left}s</div>}
-      <div className="chips">
-        {st.seats.map((c) => (
-          <div key={c} className={'chip' + (c === st.turn && st.winner === null ? ' on' : '') + (comms.speaking.includes(c) ? ' speak' : '')} style={{ borderColor: HEX[c] }}>
-            <i style={{ background: HEX[c] }} />{c === me ? 'You' : online ? nameOf(c) : COLORS[c]} {comms.voiceSeats.includes(c) && online ? '🎙' : ''}<b>{st.pos[c].filter((r) => r === 56).length}/4</b>
-          </div>))}
+      <div className={'players n' + st.seats.length}>
+        {st.seats.map((c) => {
+          const isMe = c === me && !spectator, active = c === st.turn && st.winner === null && !waiting;
+          const nm = c === me && !spectator ? 'You' : online ? nameOf(c) : COLORS[c];
+          const home = st.pos[c].filter((r) => r === 56).length;
+          const bub = [...comms.msgs].reverse().find((m) => m.seat === c && Date.now() - m.at < 6000);
+          const inVoice = online && comms.voiceSeats.includes(c);
+          const mutedP = comms.mutedSeats.includes(c);
+          return (
+            <div key={c} className={'pl2' + (active ? ' on' : '') + (comms.speaking.includes(c) ? ' speak' : '')} style={{ ['--c' as any]: HEX[c] }}>
+              <div className="pav">{(nm[0] || '?').toUpperCase()}{inVoice && <em>🎙</em>}</div>
+              <div className="pinfo"><b>{nm}</b><div className="pdots">{[0, 1, 2, 3].map((k) => <i key={k} className={k < home ? 'f' : ''} />)}</div></div>
+              {online && !isMe && inVoice && <button className={'pspk' + (mutedP ? ' off' : '')} onClick={() => comms.toggleSeatMute(c)}>{mutedP ? '🔇' : '🔊'}</button>}
+              {active && online && <span className={'ptm' + (left <= 10 ? ' low' : '')}>{left}s</span>}
+              {bub && <div className="bub" key={bub.id}>{bub.text}</div>}
+            </div>);
+        })}
       </div>
 
       {spectator && <div className="spec-tag">👁 Watching</div>}

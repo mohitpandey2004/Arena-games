@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from './online';
 import { sfx } from './sound';
 
-export interface ChatMsg { id: number; seat: number; name: string; text: string; mine: boolean }
+export interface ChatMsg { id: number; seat: number; name: string; text: string; mine: boolean; at: number }
 export interface Reaction { id: number; seat: number; name: string; emoji: string; x: number }
 
 const ICE: RTCConfiguration = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }] };
@@ -17,6 +17,8 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
   const [muted, setMuted] = useState(false);
   const [voiceSeats, setVoiceSeats] = useState<number[]>([]);
   const [speaking, setSpeaking] = useState<number[]>([]);
+  const [mutedSeats, setMutedSeats] = useState<number[]>([]);
+  const mutedRef = useRef<number[]>([]);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const ch = useRef<any>(null);
@@ -60,6 +62,7 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
       const stream = e.streams[0]; if (!stream) return;
       let a = audios.current.get(peer);
       if (!a) { a = new Audio(); a.autoplay = true; (a as any).playsInline = true; audios.current.set(peer, a); }
+      a.muted = mutedRef.current.includes(peer);
       a.srcObject = stream; a.play().catch(() => { /* needs gesture */ });
       watch(peer, stream);
     };
@@ -82,7 +85,7 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
     const c = supabase.channel('comm-' + code, { config: { broadcast: { self: false } } });
     ch.current = c;
     c.on('broadcast', { event: 'chat' }, ({ payload }: any) => {
-      setMsgs((m) => [...m.slice(-39), { id: uid++, seat: payload.seat, name: String(payload.name || 'Player').slice(0, 20), text: String(payload.text || '').slice(0, 120), mine: false }]);
+      setMsgs((m) => [...m.slice(-39), { id: uid++, seat: payload.seat, name: String(payload.name || 'Player').slice(0, 20), text: String(payload.text || '').slice(0, 120), mine: false, at: Date.now() }]);
       if (!chatOpenRef.current) { setUnread((u) => u + 1); sfx.pop(); }
     });
     c.on('broadcast', { event: 'emoji' }, ({ payload }: any) => {
@@ -139,7 +142,7 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
         if (s / d.length > 22) on.push(key);
       });
       setSpeaking((o) => (o.length === on.length && o.every((x) => on.includes(x)) ? o : on));
-    }, 200);
+    }, 350);
     return () => clearInterval(iv);
   }, [voiceOn, muted, seat]);
 
@@ -154,7 +157,7 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
     const now = Date.now();
     if (!t || now - lastSend.current < 700) return;
     lastSend.current = now;
-    setMsgs((m) => [...m.slice(-39), { id: uid++, seat, name: nameRef.current, text: t, mine: true }]);
+    setMsgs((m) => [...m.slice(-39), { id: uid++, seat, name: nameRef.current, text: t, mine: true, at: Date.now() }]);
     send('chat', { seat, name: nameRef.current, text: t });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seat]);
@@ -167,6 +170,13 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
     send('emoji', { seat, name: nameRef.current, emoji });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seat]);
+
+  /** mute / unmute ONE player's voice for me only (they can still hear me) */
+  const toggleSeatMute = useCallback((p: number) => {
+    const next = mutedRef.current.includes(p) ? mutedRef.current.filter((x) => x !== p) : [...mutedRef.current, p];
+    mutedRef.current = next; setMutedSeats(next);
+    const a = audios.current.get(p); if (a) a.muted = next.includes(p);
+  }, []);
 
   const clearUnread = useCallback(() => setUnread(0), []);
 
@@ -197,5 +207,5 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
     local.current?.getAudioTracks().forEach((t) => { t.enabled = !m; });
   };
 
-  return { msgs, reactions, unread, clearUnread, sendChat, sendEmoji, voiceOn, muted, voiceSeats, speaking, voiceError, toggleVoice, toggleMute };
+  return { msgs, reactions, unread, clearUnread, sendChat, sendEmoji, voiceOn, muted, voiceSeats, speaking, voiceError, toggleVoice, toggleMute, mutedSeats, toggleSeatMute };
 }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import HubScene from './HubScene';
 import { GAMES, GameDef } from './games';
 import { FIRE_ARENA_URL } from './config';
-import { Acct, InviteRow, getMyStats, acctMe, fetchRoom, friendsList, inviteDismiss, invitesGet, saveName } from './online';
+import { Acct, InviteRow, getMyStats, acctMe, fetchRoom, friendsList, invitesGet, saveName } from './online';
 import { LOGO } from './logo';
 import Leaderboard from './Leaderboard';
 import Profile from './Profile';
@@ -38,8 +38,7 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
     tick(); const iv = setInterval(tick, 10000);
     return () => { alive = false; clearInterval(iv); };
   }, [acct?.name]);
-  const takeInvite = async (i: InviteRow) => { inviteDismiss(i.id).catch(() => {}); setInvites((l) => l.filter((x) => x.id !== i.id)); onJoinCode(i.game, i.room_code); };
-  const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
+    const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
 
   const join = async (watch = false) => {
     const c = code.trim().toUpperCase();
@@ -56,7 +55,7 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
 
   return (
     <div className="hub">
-      <HubScene low={quality === 'low'} />
+      {tab === 'games' && <HubScene low={quality === 'low'} />}
       <div className="hub-scroll">
         <header className="hub-top">
           <div className="brand">
@@ -71,15 +70,6 @@ export default function Hub({ quality, sound, onQuality, onSound, onOpen, onJoin
         {tab === 'me' && <Profile acct={acct} onAcct={(a) => { setAcct(a); if (a?.name) setTab('games'); }} />}
 
         {tab === 'games' && <>
-        {invites.length > 0 && (
-          <div className="invites">
-            {invites.map((i) => (
-              <div key={i.id} className="invite">
-                <span>🎮 <b>{i.from_name}</b> invited you to {i.game === 'ludo' ? 'Ludo' : 'Chess'}</span>
-                <button className="mini hot" onClick={() => takeInvite(i)}>Join</button>
-                <button className="mini" onClick={() => { inviteDismiss(i.id).catch(() => {}); setInvites((l) => l.filter((x) => x.id !== i.id)); }}>✕</button>
-              </div>))}
-          </div>)}
         <div className="hub-hero">
           <h2>Pick a game</h2>
           <p>Play with the computer or invite friends with a room code.</p>

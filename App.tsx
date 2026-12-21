@@ -36,6 +36,7 @@ export default function App() {
     return 'hub';
   });
   const [ludoCode, setLudoCode] = useState(ludoParam);
+  const [ludoKey, setLudoKey] = useState(0);
 
   // friend panel
   const [friendOpen, setFriendOpen] = useState(() => !!chessParam);
@@ -149,7 +150,7 @@ export default function App() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'rooms', filter: `code=eq.${roomCode}` },
         (p) => { if (alive && p.new && (p.new as Room).code) syncRef.current(p.new as Room); })
       .subscribe();
-    const iv = setInterval(pull, 2500); // safety net if realtime drops
+    const iv = setInterval(pull, 4000); // safety net if realtime drops
     return () => { alive = false; clearInterval(iv); supabase.removeChannel(ch); };
   }, [online, roomCode]);
 
@@ -225,6 +226,16 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, watchChess]);
 
+  // friend invite accepted from the global banner (works from any screen)
+  useEffect(() => {
+    const h = (e: Event) => {
+      const { game, code } = (e as CustomEvent).detail as { game: 'chess' | 'ludo'; code: string };
+      if (game === 'ludo') { setLudoWatch(''); setLudoCode(code); setLudoKey((k) => k + 1); setView('ludo'); }
+      else { setJoinCode(code); setFriendOpen(true); setScreen('menu'); setView('chess'); }
+    };
+    window.addEventListener('ag-join', h);
+    return () => window.removeEventListener('ag-join', h);
+  }, []);
   // phone Back button: step back inside the app instead of leaving it
   const backRef = useRef<() => void>(() => {});
   backRef.current = () => { if (screen === 'game') { if (online) leaveRoom(false); else setScreen('menu'); } };
@@ -397,7 +408,7 @@ export default function App() {
   }
 
   if (view === 'ludo') {
-    return <Ludo quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setLudoWatch(''); setView('hub'); }} initialCode={ludoCode || undefined} watchCode={ludoWatch || undefined} sound={sound} onSound={() => setSoundState(!sound)} />;
+    return <Ludo key={ludoKey} quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setLudoWatch(''); setView('hub'); }} initialCode={ludoCode || undefined} watchCode={ludoWatch || undefined} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (screen === 'menu') {

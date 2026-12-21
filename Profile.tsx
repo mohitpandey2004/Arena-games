@@ -88,9 +88,9 @@ export default function Profile({ acct, onAcct }: Props) {
           <div><b>{stats.win_streak}</b><small>best win run</small></div>
         </div>
         <div className="lbl">Badges {stats.badges.length}/{Object.keys(BADGES).length}</div>
-        <div className="badges">
+        <div className="pbadges">
           {Object.entries(BADGES).map(([k, [ic, nm, ds]]) => (
-            <div key={k} className={'badge' + (stats.badges.includes(k) ? ' got' : '')} title={ds}>
+            <div key={k} className={'pbadge' + (stats.badges.includes(k) ? ' got' : '')} title={ds}>
               <span>{ic}</span><small>{nm}</small><i>{ds}</i>
             </div>))}
         </div>

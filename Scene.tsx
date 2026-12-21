@@ -1,5 +1,6 @@
 import { Suspense, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { FpsCap, fpsFor } from './perf';
 import { OrbitControls, Sparkles } from '@react-three/drei';
 import * as THREE from 'three';
 import { PieceData, squareToXZ } from './game';
@@ -91,11 +92,12 @@ export default function Scene(p: SceneProps) {
         el.addEventListener('webglcontextrestored', () => setCk((k) => k + 1));
       }}
       shadows={high}
-      dpr={p.quality === 'low' ? [1, 1.5] : [1, 2.25]}
+      dpr={p.quality === 'low' ? 1 : p.quality === 'medium' ? [1, 1.5] : [1, 2]}
       camera={{ position: [0, 11.5, camZ * 1.25], fov: window.innerWidth < window.innerHeight ? 58 : 42 }}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       style={{ position: 'absolute', inset: 0 }}
     >
+      <FpsCap fps={fpsFor(p.quality)} />
       <color attach="background" args={['#0b0820']} />
       <Backdrop />
       <ambientLight intensity={0.9} />
@@ -149,7 +151,7 @@ export default function Scene(p: SceneProps) {
           <PieceMesh key={pc.id} piece={pc} selected={p.selected === pc.square && !pc.dead} onPick={p.onSquare} castShadow={high} />
         ))}
 
-        {p.quality !== 'low' && <Sparkles count={70} scale={[16, 7, 16]} size={3.2} speed={0.4} color="#ff8a2a" position={[0, 3, 0]} />}
+        {p.quality === 'high' && <Sparkles count={70} scale={[16, 7, 16]} size={3.2} speed={0.4} color="#ff8a2a" position={[0, 3, 0]} />}
       </Suspense>
 
       <OrbitControls
