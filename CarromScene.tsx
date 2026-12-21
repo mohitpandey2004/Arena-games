@@ -278,7 +278,7 @@ function Board() {
   const rails: [number, number, number][] = [[0, -5.32, 0], [0, 5.32, 0], [-5.32, 0, Math.PI / 2], [5.32, 0, Math.PI / 2]];
   return (
     <group>
-      <mesh position={[0, -0.3, 0]}><boxGeometry args={[11.8, 0.6, 11.8]} />{navy}</mesh>
+      <mesh position={[0, -0.36, 0]}><boxGeometry args={[11.8, 0.6, 11.8]} />{navy}</mesh>
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10.04, 10.04]} /><meshPhysicalMaterial map={tex} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.4} /></mesh>
       {rails.map(([x, z, r], i) => <mesh key={i} geometry={rail} position={[x, 0.06, z]} rotation={[0, r, 0]} >{navy}</mesh>)}
       {/* golden corner brackets */}
@@ -301,7 +301,7 @@ export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boole
   const up = () => { if (dragging.current) { dragging.current = false; ctl.onUp(); } };
   void BASE_Y; void BASE_X;
   return (
-    <Canvas flat shadows={false} dpr={[1, 2]} camera={{ fov: 40, near: 0.1, far: 300 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+    <Canvas flat shadows={false} dpr={[1, 2]} camera={{ fov: 40, near: 2, far: 80 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
       <Env />
       <Rig ctl={ctl} />
       <ambientLight intensity={0.9} />
