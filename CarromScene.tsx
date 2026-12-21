@@ -278,9 +278,9 @@ function Board() {
   const rails: [number, number, number][] = [[0, -5.32, 0], [0, 5.32, 0], [-5.32, 0, Math.PI / 2], [5.32, 0, Math.PI / 2]];
   return (
     <group>
-      <mesh position={[0, -0.3, 0]} receiveShadow><boxGeometry args={[11.8, 0.6, 11.8]} />{navy}</mesh>
-      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[10.04, 10.04]} /><meshPhysicalMaterial map={tex} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.4} /></mesh>
-      {rails.map(([x, z, r], i) => <mesh key={i} geometry={rail} position={[x, 0.06, z]} rotation={[0, r, 0]} castShadow receiveShadow>{navy}</mesh>)}
+      <mesh position={[0, -0.3, 0]}><boxGeometry args={[11.8, 0.6, 11.8]} />{navy}</mesh>
+      <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10.04, 10.04]} /><meshPhysicalMaterial map={tex} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.4} /></mesh>
+      {rails.map(([x, z, r], i) => <mesh key={i} geometry={rail} position={[x, 0.06, z]} rotation={[0, r, 0]} >{navy}</mesh>)}
       {/* golden corner brackets */}
       {[[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([sx, sy], i) => ([
         <mesh key={'a' + i} geometry={cap} position={[sx * 4.45, 0.27, sy * 5.32]}>{gold}</mesh>,
@@ -301,15 +301,15 @@ export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boole
   const up = () => { if (dragging.current) { dragging.current = false; ctl.onUp(); } };
   void BASE_Y; void BASE_X;
   return (
-    <Canvas flat shadows={shadows} dpr={[1, 2]} camera={{ fov: 40, near: 0.1, far: 300 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+    <Canvas flat shadows={false} dpr={[1, 2]} camera={{ fov: 40, near: 0.1, far: 300 }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
       <Env />
       <Rig ctl={ctl} />
       <ambientLight intensity={0.9} />
       <hemisphereLight args={['#ffffff', '#886644', 0.5]} />
-      <directionalLight position={[-3, 14, 4]} intensity={1.5} castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02}
+      <directionalLight position={[-3, 14, 4]} intensity={1.5} castShadow={false} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0003} shadow-normalBias={0.02}
         shadow-camera-left={-8} shadow-camera-right={8} shadow-camera-top={8} shadow-camera-bottom={-8} />
       <Board />
-      <Pieces ctl={ctl} shadows={shadows} />
+      <Pieces ctl={ctl} shadows={false} />
       <Aim ctl={ctl} />
       <Fx ctl={ctl} />
       <mesh position={[0, 0.6, 0]} rotation={[-Math.PI / 2, 0, 0]} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} visible={false}>
