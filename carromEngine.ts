@@ -130,8 +130,10 @@ export function resolve(g: GState, side: Side, aliveBefore: Set<number>, striker
   let msg = ''; let foul = false; let extra = false;
 
   // coins pocketed count for the player who shot (queen handled below)
-  const credit = (c: Body, who: Side) => { if (c.kind !== 'Q') g.pocketedBy[who].push(c.id); };
-  potted.forEach((c) => credit(c, side));
+  // only your own coins score; an opponent's coin pocketed by mistake goes back to the centre
+  own.forEach((c) => g.pocketedBy[side].push(c.id));
+  opp.forEach((c) => putBack(g, c));
+  if (opp.length) msg = 'Wrong coin — returned to centre';
 
   // pending queen from previous shot: must be covered now
   if (g.queen === 'pending' && g.queenPendingFor === side) {

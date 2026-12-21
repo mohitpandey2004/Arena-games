@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import CarromScene, { Ctl, SKINS, Skin } from './CarromScene';
+import CarromScene, { Ctl } from './CarromScene';
 import { FIRE_ARENA_URL } from './config';
 import { BASE_Y, GState, Level, Side, chooseShot, makeStriker, newGame, ownLeft, resolve, score, shoot } from './carromEngine';
 import { sfx } from './sound';
@@ -16,9 +16,10 @@ const mkCtl = (): Ctl => ({ bodies: [], running: false, aim: { on: false, ang: -
 export default function Carrom({ quality, onQuality, onBack, sound, onSound }: Props) {
   const [screen, setScreen] = useState<'menu' | 'game'>('menu');
   const [level, setLevel] = useState<Level>(() => (ls('ag_clevel', 'medium') as Level));
-  const [skin, setSkin] = useState<Skin>(() => (ls('ag_cskin', 'wood') as Skin));
   const [assist, setAssist] = useState(() => ls('ag_cassist', '1') === '1');
   const [help, setHelp] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
   const [nonce, setNonce] = useState(0);
   const [, force] = useState(0);
   const [slide, setSlide] = useState(0);
@@ -102,6 +103,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound }: P
     }
     if (r.msg.includes('Queen secured') || r.msg.includes('Queen covered')) showPop(`${who === 'You' ? '' : 'CPU '}QUEEN +3 👑`, 'gold');
     else if (r.foul) showPop('FOUL ✋', 'red');
+    else if (r.msg.includes('Wrong coin')) showPop('WRONG COIN ↩', 'red');
     else if (r.msg.includes('back to the centre') || r.msg.includes('coin returned')) showPop('RETURNED ↩', 'red');
     else if (r.msg.includes('Queen pocketed')) showPop('QUEEN! COVER IT', 'gold');
     else if (potted && r.extra) showPop(`${who === 'You' ? '' : 'CPU '}+${potted} COIN${potted > 1 ? 'S' : ''} 🔥`, 'green');
@@ -152,16 +154,15 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound }: P
     return () => window.removeEventListener('popstate', h);
   }, [screen, ctl]);
 
+  const moveBar = (cx: number) => { const r = barRef.current!.getBoundingClientRect(); const v = Math.max(0, Math.min(1, (cx - r.left - 23) / (r.width - 46))); setSlide(v * 2 - 1); };
   const gs = g.current;
   const you = score(gs, 'W'), cpu = score(gs, 'B');
-  const qTxt = gs.queen === 'board' ? 'Queen' : gs.queen === 'pending' ? 'Cover!' : gs.queen === 'W' ? 'You +3' : 'CPU +3';
-  const dots = (s: Side) => gs.coins.filter((c) => c.kind === s).map((c) => <i key={c.id} className={(c.alive ? '' : 'gone ') + (s === 'W' ? 'cw' : 'cb')} />);
-  const setSkinP = (s: Skin) => { setSkin(s); lset('ag_cskin', s); };
+  const qTxt = gs.queen === 'board' ? 'Queen' : gs.queen === 'pending' ? 'Cover it!' : gs.queen === 'W' ? 'You +3' : 'CPU +3';
 
   if (screen === 'menu') {
     return (
-      <div className="app">
-        <CarromScene key="menu" ctl={menuCtl} skin={skin} shadows={quality !== 'low'} sparkles={quality === 'high'} />
+      <div className="app carrom">
+        <CarromScene key="menu" ctl={menuCtl} shadows={quality !== 'low'} sparkles={quality === 'high'} />
         <button className="back" onClick={onBack}>← All Games</button>
         <div className="menu">
           <h1>CARROM <span>3D</span></h1>
@@ -170,9 +171,6 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound }: P
             <label>Computer difficulty</label>
             <div className="seg">{(['easy', 'medium', 'hard'] as Level[]).map((l) => (
               <button key={l} className={level === l ? 'on' : ''} onClick={() => { setLevel(l); lset('ag_clevel', l); }}>{l[0].toUpperCase() + l.slice(1)}</button>))}</div>
-            <label>Board</label>
-            <div className="seg skins">{SKINS.map((s) => (
-              <button key={s.id} className={skin === s.id ? 'on' : ''} onClick={() => setSkinP(s.id)}><span className="sw" style={{ background: s.sw }} />{s.name}</button>))}</div>
             <label>Aim guide</label>
             <div className="seg">
               <button className={assist ? 'on' : ''} onClick={() => { setAssist(true); lset('ag_cassist', '1'); }}>Full (shows hit)</button>
@@ -191,37 +189,48 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound }: P
   }
 
   return (
-    <div className="app">
-      <CarromScene key={nonce} ctl={ctl} skin={skin} shadows={quality !== 'low'} sparkles={quality === 'high'} />
-      <div className="top">
-        <button className="mini" onClick={() => setScreen('menu')}>☰ Menu</button>
-        <a className="mini" href={FIRE_ARENA_URL}>← Fire Arena</a>
+    <div className="app carrom">
+      <CarromScene key={nonce} ctl={ctl} shadows={quality !== 'low'} sparkles={quality === 'high'} />
+      <div className="ctop">
+        <div className={'pcard' + (gs.turn === 'W' && !gs.winner ? ' on' : '')}>
+          <div className="av you">😎</div><b>You</b>
+          <div className="cn"><span>{ownLeft(gs, 'W')}</span><i className="cw" /></div><small>{you} pt</small>
+        </div>
+        <div className="cmid"><div className="pile">🪙</div><div className={'qs' + (gs.queen === 'pending' ? ' hot' : '')}>👑 {qTxt}</div></div>
+        <div className={'pcard' + (gs.turn === 'B' && !gs.winner ? ' on' : '')}>
+          <div className="av cpu">🤖</div><b>CPU</b>
+          <div className="cn"><span>{ownLeft(gs, 'B')}</span><i className="cb" /></div><small>{cpu} pt</small>
+        </div>
       </div>
-      <div className={'status' + (gs.winner ? ' end' : '')}>{msg}</div>
-      <div className="sb">
-        <div className={'pl' + (gs.turn === 'W' && !gs.winner ? ' on' : '')}><b>You</b><div className="dots">{dots('W')}</div><small>{you} pt</small></div>
-        <div className={'qn' + (gs.queen === 'pending' ? ' hot' : '')}><span>👑</span><small>{qTxt}</small></div>
-        <div className={'pl' + (gs.turn === 'B' && !gs.winner ? ' on' : '')}><b>CPU</b><div className="dots">{dots('B')}</div><small>{cpu} pt</small></div>
-      </div>
+      <div className="tip">{msg}</div>
       {pop && <div key={pop.id} className={'pop ' + pop.cls}>{pop.text}</div>}
-      {pw !== null && (
-        <div className="pwr"><div className="pwf" style={{ height: pw * 100 + '%' }} /><span>{Math.round(pw * 100)}%</span></div>
-      )}
-      <div className="bottom">
-        <div className="slidebox">
-          <span>◀</span>
-          <input type="range" min={-1} max={1} step={0.01} value={slide} disabled={busy || gs.turn !== 'W' || !!gs.winner}
-            onChange={(e) => setSlide(parseFloat(e.target.value))} />
-          <span>▶</span>
+      <div className="hintline">{busy || gs.winner ? '' : 'Drag back on the board to aim · release to shoot'}</div>
+      <div className="cbot">
+        <button className="rbtn" onClick={() => setHelp(true)}>❓</button>
+        <div className={'wbar' + (busy || gs.turn !== 'W' || gs.winner ? ' off' : '')} ref={barRef}
+          onPointerDown={(e) => { if (busy || gs.turn !== 'W' || gs.winner) return; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); moveBar(e.clientX); }}
+          onPointerMove={(e) => { if (e.buttons) moveBar(e.clientX); }}>
+          <div className="wknob" style={{ left: `calc(${(slide + 1) * 50}% - ${(slide + 1) * 23}px)` }} />
         </div>
-        <div className="hintline">{busy ? '' : gs.winner ? '' : 'Slide striker · drag back on the board · release to shoot'}</div>
-        <div className="btns">
-          <button onClick={onSound}>{sound ? '🔊' : '🔇'}</button>
-          <button onClick={onQuality}>⚙ {quality}</button>
-          <button onClick={() => setHelp(true)}>❓</button>
-          <button className="hot" onClick={begin}>New game</button>
-        </div>
+        <button className="rbtn" onClick={() => setMenuOpen(true)}>☰</button>
       </div>
+      {menuOpen && (
+        <div className="modal" onClick={() => setMenuOpen(false)}><div className="box sheet" onClick={(e) => e.stopPropagation()}>
+          <h3 style={{ margin: '0 0 8px' }}>Menu</h3>
+          <button className="primary sm" onClick={() => setMenuOpen(false)}>▶ Resume</button>
+          <div className="btns" style={{ marginTop: 8 }}>
+            <button onClick={onSound}>{sound ? '🔊 Sound on' : '🔇 Sound off'}</button>
+            <button onClick={onQuality}>⚙ Graphics: {quality}</button>
+          </div>
+          <div className="btns" style={{ marginTop: 8 }}>
+            <button onClick={() => { const v = !assist; setAssist(v); lset('ag_cassist', v ? '1' : '0'); }}>🎯 Aim guide: {assist ? 'Full' : 'Short'}</button>
+            <button onClick={() => { setMenuOpen(false); begin(); }}>🔁 New game</button>
+          </div>
+          <button className="ghost" onClick={() => { setMenuOpen(false); setScreen('menu'); }}>Game menu</button>
+          <button className="ghost" onClick={onBack}>← All games</button>
+          <a className="ghost" style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }} href={FIRE_ARENA_URL}>← Fire Arena</a>
+        </div></div>
+      )}
       {gs.winner && (
         <div className="modal"><div className="box">
           <h2 style={{ margin: 0 }}>{gs.winner === 'W' ? '🏆 You win!' : 'Computer wins'}</h2>
@@ -244,7 +253,8 @@ function Help({ onClose }: { onClose: () => void }) {
         <li>Slide the striker along your line (bottom).</li>
         <li>Drag back anywhere on the board, like a slingshot. Longer drag = more power. Release to shoot.</li>
         <li>You are <b>White</b>. Pocket all 9 white coins to win.</li>
-        <li>Pocket a coin = shoot again. Miss = turn passes.</li>
+        <li>Pocket your coin = shoot again. Miss = turn passes.</li>
+        <li>Pocket the other colour = it goes back to the centre and your turn ends.</li>
         <li><b>Queen 👑</b> = 3 points. After pocketing it, pocket one of your coins in the same turn to cover it, or it returns.</li>
         <li>Striker in a pocket = foul, one of your coins comes back.</li>
         <li>You can't pocket your last coin before the Queen.</li>

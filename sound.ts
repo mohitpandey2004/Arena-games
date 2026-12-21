@@ -36,6 +36,8 @@ function noise(dur: number, vol: number, delay = 0, hp = 1500, lp = 6000) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(f1); f1.connect(f2); f2.connect(g); g.connect(a.destination); src.start(t);
 }
+let slideNode: { g: GainNode; bp: BiquadFilterNode } | null = null;
+function slideStop() { if (slideNode && ctx) slideNode.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); }
 let stepN = 0, lastStep = 0;
 let lastTick = 0;
 export const sfx = {
@@ -62,10 +64,38 @@ export const sfx = {
   pop: () => { tone(880, 0.06, 'sine', 0.14); tone(1320, 0.07, 'sine', 0.1, 0.05); },
   emoji: () => { tone(700, 0.07, 'sine', 0.15, 0, 300); },
   // ---- Carrom ----
-  chit: (v: number) => { const k = Math.min(1, v / 14); tone(620 + k * 500, 0.04, 'triangle', 0.08 + k * 0.22); noise(0.03, 0.05 + k * 0.2, 0, 2500, 8000); },
-  cwall: (v: number) => { const k = Math.min(1, v / 14); tone(240, 0.06, 'sine', 0.1 + k * 0.2, 0, -60); },
-  cpocket: () => { tone(260, 0.18, 'sine', 0.35, 0, -150); noise(0.1, 0.18, 0, 300, 2500); tone(120, 0.2, 'sine', 0.25, 0.06); },
-  cshoot: (p: number) => { tone(180 + p * 120, 0.07, 'triangle', 0.25, 0, 120); noise(0.05, 0.12, 0, 1200, 6000); },
+  chit: (v: number) => { // wooden clack: sharp click + body resonance + low thump
+    const k = Math.min(1, v / 14), r = 0.94 + Math.random() * 0.12;
+    noise(0.018, 0.12 + k * 0.3, 0, 3500, 11000);
+    tone(1450 * r, 0.09, 'sine', 0.05 + k * 0.16);
+    tone(2300 * r, 0.05, 'triangle', 0.03 + k * 0.08);
+    tone(200 * r, 0.07, 'sine', 0.06 + k * 0.14, 0, -60);
+  },
+  cwall: (v: number) => { const k = Math.min(1, v / 14); noise(0.05, 0.08 + k * 0.2, 0, 300, 1400); tone(150, 0.11, 'sine', 0.1 + k * 0.25, 0, -50); tone(420, 0.05, 'triangle', 0.03 + k * 0.06); },
+  cpocket: () => { // hollow drop into the net + little rattle + soft ding
+    tone(520, 0.22, 'sine', 0.3, 0, -380); noise(0.16, 0.2, 0, 200, 1100);
+    tone(150, 0.25, 'sine', 0.3, 0.05, -60);
+    noise(0.03, 0.08, 0.16, 1500, 5000); noise(0.03, 0.06, 0.23, 1500, 5000);
+    tone(1320, 0.35, 'sine', 0.07, 0.12); tone(1980, 0.3, 'sine', 0.04, 0.14);
+  },
+  slide: (speed: number) => { // soft continuous sliding while pieces move
+    if (!enabled) { slideStop(); return; }
+    const a = ac(); if (!a) return;
+    if (!slideNode) {
+      const n = a.sampleRate * 2, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = a.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.6; bp.frequency.value = 900;
+      const g = a.createGain(); g.gain.value = 0;
+      src.connect(bp); bp.connect(g); g.connect(a.destination); src.start();
+      slideNode = { g, bp };
+    }
+    const k = Math.min(1, speed / 18);
+    slideNode.g.gain.setTargetAtTime(speed < 0.15 ? 0 : 0.015 + k * 0.1, a.currentTime, 0.06);
+    slideNode.bp.frequency.setTargetAtTime(500 + k * 1400, a.currentTime, 0.08);
+  },
+  slideStop: () => slideStop(),
+  cshoot: (p: number) => { tone(240 + p * 100, 0.09, 'sine', 0.28, 0, -150); noise(0.03, 0.22, 0, 2000, 9000); tone(1800, 0.04, 'triangle', 0.08 + p * 0.1); },
   // ---- shared / chess ----
   move: () => { tone(220, 0.09, 'triangle', 0.25, 0, -60); },
   capture: () => { tone(150, 0.16, 'sawtooth', 0.22, 0, -90); tone(90, 0.2, 'square', 0.12, 0.02); },
