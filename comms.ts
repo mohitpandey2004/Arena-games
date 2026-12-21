@@ -19,6 +19,10 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
   const [speaking, setSpeaking] = useState<number[]>([]);
   const [mutedSeats, setMutedSeats] = useState<number[]>([]);
   const mutedRef = useRef<number[]>([]);
+  const allMutedRef = useRef(false);
+  const [allMuted, setAllMuted] = useState(false);
+  const voiceSeatsRef = useRef<number[]>([]);
+  useEffect(() => { voiceSeatsRef.current = voiceSeats; }, [voiceSeats]);
   const [voiceError, setVoiceError] = useState<string | null>(null);
 
   const ch = useRef<any>(null);
@@ -62,7 +66,7 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
       const stream = e.streams[0]; if (!stream) return;
       let a = audios.current.get(peer);
       if (!a) { a = new Audio(); a.autoplay = true; (a as any).playsInline = true; audios.current.set(peer, a); }
-      a.muted = mutedRef.current.includes(peer);
+      a.muted = allMutedRef.current || mutedRef.current.includes(peer);
       a.srcObject = stream; a.play().catch(() => { /* needs gesture */ });
       watch(peer, stream);
     };
@@ -171,21 +175,32 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seat]);
 
+  const applyMute = () => {
+    audios.current.forEach((a, p) => { a.muted = allMutedRef.current || mutedRef.current.includes(p); });
+    setMutedSeats([...mutedRef.current]); setAllMuted(allMutedRef.current);
+  };
   /** mute / unmute ONE player's voice for me only (they can still hear me) */
   const toggleSeatMute = useCallback((p: number) => {
-    const next = mutedRef.current.includes(p) ? mutedRef.current.filter((x) => x !== p) : [...mutedRef.current, p];
-    mutedRef.current = next; setMutedSeats(next);
-    const a = audios.current.get(p); if (a) a.muted = next.includes(p);
+    if (allMutedRef.current) { // materialise "everyone muted", then flip this one
+      mutedRef.current = voiceSeatsRef.current.filter((x) => x !== seat); allMutedRef.current = false;
+    }
+    mutedRef.current = mutedRef.current.includes(p) ? mutedRef.current.filter((x) => x !== p) : [...mutedRef.current, p];
+    applyMute();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seat]);
+  /** mute / unmute EVERY other player for me only */
+  const muteAll = useCallback((on: boolean) => { allMutedRef.current = on; if (!on) mutedRef.current = []; applyMute(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const clearUnread = useCallback(() => setUnread(0), []);
 
-  async function startVoice() {
+  async function startVoice(micOn = true) {
     if (voiceRef.current) return;
     setVoiceError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-      local.current = stream; voiceRef.current = true; setVoiceOn(true); setMuted(false);
+      local.current = stream; voiceRef.current = true; setVoiceOn(true);
+      stream.getAudioTracks().forEach((t) => { t.enabled = micOn; }); setMuted(!micOn);
       setVoiceSeats((v) => (v.includes(seat) ? v : [...v, seat]));
       watch(seat, stream);
       send('vjoin', { seat });
@@ -201,11 +216,10 @@ export function useComms(code: string | null, seat: number, name: string, chatOp
     analysers.current.clear();
     if (!silent) { send('vleave', { seat }); setVoiceOn(false); setVoiceSeats((v) => v.filter((x) => x !== seat)); }
   }
-  const toggleVoice = () => (voiceRef.current ? stopVoice() : startVoice());
   const toggleMute = () => {
     const m = !muted; setMuted(m);
     local.current?.getAudioTracks().forEach((t) => { t.enabled = !m; });
   };
 
-  return { msgs, reactions, unread, clearUnread, sendChat, sendEmoji, voiceOn, muted, voiceSeats, speaking, voiceError, toggleVoice, toggleMute, mutedSeats, toggleSeatMute };
+  return { msgs, reactions, unread, clearUnread, sendChat, sendEmoji, voiceOn, muted, voiceSeats, speaking, voiceError, startVoice, stopVoice, toggleMute, mutedSeats, allMuted, toggleSeatMute, muteAll };
 }

@@ -325,3 +325,31 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .players.n3 .ptm,.players.n4 .ptm{right:4px;top:-9px;font-size:10px;padding:0 6px}
 .players.n3 .bub,.players.n4 .bub{left:2px;max-width:140%;font-size:12px}
 .spec-tag{top:max(190px,calc(env(safe-area-inset-top) + 178px))!important}
+
+/* mic / speaker controls */
+.rail button.mic.off{background:#7a2a2a}
+.rail button.mic.off::after{content:'';position:absolute;left:9px;right:9px;top:50%;height:3px;background:#fff;transform:rotate(-45deg);border-radius:2px;box-shadow:0 0 0 1px #7a2a2a}
+.rail button.live2{background:#16467a;border-color:#4ea1ff}
+.badge.g{background:#1d9b5b}
+.pmute{position:absolute;right:6px;bottom:-8px;font-size:11px;background:#7a2a2a;border-radius:10px;padding:0 5px;border:1px solid #fff4}
+.vsheet-bg{align-items:flex-end!important;z-index:40}
+.vsheet{width:100%;max-height:78vh;overflow-y:auto;touch-action:pan-y;background:linear-gradient(180deg,#1a1d33,#0e101c);border-radius:24px 24px 0 0;border-top:1px solid #ff7a1a;padding:10px 16px max(20px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;animation:vup .25s ease-out}
+@keyframes vup{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
+.vgrab{width:44px;height:4px;border-radius:2px;background:#fff3;align-self:center}
+.vhead{display:flex;justify-content:space-between;align-items:center;font-size:18px}
+.vhead button{background:#fff1;border:0;border-radius:50%;width:32px;height:32px}
+.vsub{font-size:13px;color:#99a;text-align:center;margin:4px 0}
+.vlbl{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#99a;margin-top:4px}
+.vmic,.vrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.06);border:1px solid transparent}
+.vmic span{flex:1;font-weight:700}
+.vrow.all{background:rgba(255,122,26,.12);border-color:rgba(255,122,26,.4)}
+.vrow.speak{border-color:#35d07f;box-shadow:0 0 14px rgba(53,208,127,.5)}
+.vrow .pav{width:34px;height:34px;font-size:16px}
+.vname{flex:1;display:flex;flex-direction:column;min-width:0}
+.vname b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vname em{font-style:normal;font-size:11px;color:#35d07f}
+.vsw{position:relative;width:52px;height:30px;border-radius:999px;border:0;background:#4a2a2a;padding:0;transition:.2s;flex:none}
+.vsw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+.vsw.on{background:#1d9b5b}.vsw.on i{left:25px}
+.vsw.spk{width:44px;height:44px;border-radius:50%;font-size:20px;background:#7a2a2a}
+.vsw.spk.on{background:#1d9b5b}

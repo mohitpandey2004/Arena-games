@@ -36,6 +36,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
   const [toast, setToast] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [voiceSheet, setVoiceSheet] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [chatText, setChatText] = useState('');
   const [rollStyle, setRollStyle] = useState<'roll' | 'stable'>(() => { try { return localStorage.getItem('ag_dice') === 'stable' ? 'stable' : 'roll'; } catch { return 'roll'; } });
@@ -267,7 +268,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
   }, []);
   const [saved, setSaved] = useState<string | null>(savedLudoRoom());
   const leave = (forget = true) => {
-    if (comms.voiceOn) comms.toggleVoice();
+    if (comms.voiceOn) comms.stopVoice();
     if (spectator) { forget = true; setSpectator(false); }
     if (forget) { saveLudoRoom(null); setSaved(null); } else setSaved(roomCode);
     setRoomCode(null); setRoom(null); setMode('cpu'); setScreen('menu'); setChatOpen(false); setEmojiOpen(false);
@@ -427,7 +428,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
             <div key={c} className={'pl2' + (active ? ' on' : '') + (comms.speaking.includes(c) ? ' speak' : '')} style={{ ['--c' as any]: HEX[c] }}>
               <div className="pav">{(nm[0] || '?').toUpperCase()}{inVoice && <em>🎙</em>}</div>
               <div className="pinfo"><b>{nm}</b><div className="pdots">{[0, 1, 2, 3].map((k) => <i key={k} className={k < home ? 'f' : ''} />)}</div></div>
-              {online && !isMe && !spectator && <button className={'pspk' + (mutedP ? ' off' : '')} onClick={() => comms.toggleSeatMute(c)}>{mutedP ? '🔇' : '🔊'}</button>}
+              {online && !isMe && (mutedP || comms.allMuted) && inVoice && <span className="pmute">🔇</span>}
               {active && online && <span className={'ptm' + (left <= 10 ? ' low' : '')}>{left}s</span>}
               {bub && <div className="bub" key={bub.id}>{bub.text}</div>}
             </div>);
@@ -438,8 +439,8 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
       {online && !spectator && (
         <div className="rail">
           <button onClick={() => { setChatOpen(true); setEmojiOpen(false); comms.clearUnread(); }}>💬{comms.unread > 0 && <span className="badge">{comms.unread}</span>}</button>
-          <button className={comms.voiceOn ? 'live' : ''} onClick={async () => { await comms.toggleVoice(); }}>{comms.voiceOn ? '🎙' : '🔇'}</button>
-          {comms.voiceOn && <button className={comms.muted ? 'off' : ''} onClick={comms.toggleMute}>{comms.muted ? '🤐' : '🗣'}</button>}
+          <button className={'mic' + (comms.voiceOn ? (comms.muted ? ' off' : ' live') : '')} onClick={() => (comms.voiceOn ? comms.toggleMute() : comms.startVoice(true))}>🎙</button>
+          <button className={comms.voiceOn ? 'live2' : ''} onClick={() => setVoiceSheet(true)}>🔊{comms.voiceSeats.filter((x) => x !== me).length > 0 && <span className="badge g">{comms.voiceSeats.filter((x) => x !== me).length}</span>}</button>
           <button onClick={() => setEmojiOpen(!emojiOpen)}>😀</button>
         </div>
       )}
@@ -458,6 +459,41 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
           {online ? <button onClick={() => { if (spectator || confirm('Leave this game for good?')) leave(true); }}>{spectator ? 'Stop watching' : 'Leave'}</button> : <button onClick={startCpu}>New game</button>}
         </div>
       </div>
+
+      {voiceSheet && online && !spectator && (
+        <div className="modal vsheet-bg" onClick={() => setVoiceSheet(false)}>
+          <div className="vsheet" onClick={(e) => e.stopPropagation()}>
+            <div className="vgrab" />
+            <div className="vhead"><b>🔊 Voice</b><button onClick={() => setVoiceSheet(false)}>✕</button></div>
+            {!comms.voiceOn ? (<>
+              <p className="vsub">Join voice to talk and listen to your friends.</p>
+              <button className="primary sm" onClick={() => comms.startVoice(true)}>🎙 Join with mic</button>
+              <button className="ghost" onClick={() => comms.startVoice(false)}>🎧 Join to listen only</button>
+            </>) : (<>
+              <div className="vmic">
+                <span>🎙 My mic</span>
+                <button className={'vsw' + (comms.muted ? '' : ' on')} onClick={comms.toggleMute}><i /></button>
+              </div>
+              <div className="vlbl">Players in voice</div>
+              <div className="vrow all">
+                <span className="vname"><b>Everyone</b></span>
+                <button className={'vsw' + (comms.allMuted ? '' : ' on')} onClick={() => comms.muteAll(!comms.allMuted)}><i /></button>
+              </div>
+              {comms.voiceSeats.filter((x) => x !== me).length === 0 && <div className="vsub">No one else has joined voice yet.</div>}
+              {comms.voiceSeats.filter((x) => x !== me).map((c) => {
+                const off = comms.allMuted || comms.mutedSeats.includes(c);
+                return (
+                  <div key={c} className={'vrow' + (comms.speaking.includes(c) ? ' speak' : '')} style={{ ['--c' as any]: HEX[c] }}>
+                    <div className="pav">{(nameOf(c)[0] || '?').toUpperCase()}</div>
+                    <span className="vname"><b>{nameOf(c)}</b>{comms.speaking.includes(c) && <em>speaking…</em>}</span>
+                    <button className={'vsw spk' + (off ? '' : ' on')} onClick={() => comms.toggleSeatMute(c)}>{off ? '🔇' : '🔊'}</button>
+                  </div>);
+              })}
+              <button className="ghost" onClick={() => { comms.stopVoice(); setVoiceSheet(false); }}>Leave voice</button>
+            </>)}
+          </div>
+        </div>
+      )}
 
       {chatOpen && online && (
         <div className="chatsheet">
