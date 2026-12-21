@@ -51,6 +51,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
   const [room, setRoom] = useState<Room | null>(null);
   const [roomCode, setRoomCode] = useState<string | null>(null);
   const sent = useRef(-1);
+  const lastRollAt = useRef(0);
   const meRef = useRef(me); meRef.current = me;
 
   const flash = (t: string) => { setToast(t); setTimeout(() => setToast(null), 2600); };
@@ -60,7 +61,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
     const p = stRef.current;
     if (n.seq <= p.seq) return;
     if (n.dice !== null && p.dice === null) {
-      setNonce((x) => x + 1); setShown(n.dice);
+      const nowT = Date.now(); if (nowT - lastRollAt.current > 900) { lastRollAt.current = nowT; setNonce((x) => x + 1); } setShown(n.dice);
       if (n.dice === 6) setTimeout(sfx.six, rollRef.current === 'roll' ? 950 : 200);
     } else {
       const c = p.turn;
@@ -426,7 +427,7 @@ export default function Ludo({ quality, onQuality, onBack, initialCode, watchCod
             <div key={c} className={'pl2' + (active ? ' on' : '') + (comms.speaking.includes(c) ? ' speak' : '')} style={{ ['--c' as any]: HEX[c] }}>
               <div className="pav">{(nm[0] || '?').toUpperCase()}{inVoice && <em>🎙</em>}</div>
               <div className="pinfo"><b>{nm}</b><div className="pdots">{[0, 1, 2, 3].map((k) => <i key={k} className={k < home ? 'f' : ''} />)}</div></div>
-              {online && !isMe && inVoice && <button className={'pspk' + (mutedP ? ' off' : '')} onClick={() => comms.toggleSeatMute(c)}>{mutedP ? '🔇' : '🔊'}</button>}
+              {online && !isMe && !spectator && <button className={'pspk' + (mutedP ? ' off' : '')} onClick={() => comms.toggleSeatMute(c)}>{mutedP ? '🔇' : '🔊'}</button>}
               {active && online && <span className={'ptm' + (left <= 10 ? ' low' : '')}>{left}s</span>}
               {bub && <div className="bub" key={bub.id}>{bub.text}</div>}
             </div>);

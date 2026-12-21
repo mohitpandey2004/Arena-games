@@ -362,9 +362,10 @@ function Dice({ value, nonce, active, colour, onTap, rollStyle }: { value: numbe
     } else {
       g.quaternion.slerp(target, Math.min(1, dt * 14));
       if (a.b < 1) a.b = Math.min(1, a.b + dt / 0.5);
-      g.position.y = 1.8 + (active ? Math.sin(clock.elapsedTime * 3) * 0.08 : 0) + Math.abs(Math.sin(a.b * Math.PI * 2)) * 0.45 * (1 - a.b);
+      // calm: no repeated bouncing / size pulsing once the dice has landed
+      g.position.y = 1.8 + (active ? Math.sin(clock.elapsedTime * 2.2) * 0.05 : 0);
       a.pop = Math.min(1, a.pop + dt * 5);
-      g.scale.setScalar(1.5 * (1 + Math.sin(Math.PI * a.pop) * 0.28));
+      g.scale.setScalar(1.5 * (1 + Math.sin(Math.PI * a.pop) * 0.12));
     }
     if (shade.current) { const h = g.position.y - 1.8; shade.current.scale.setScalar(Math.max(0.5, 1.1 - h * 0.25)); (shade.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, 0.4 - h * 0.12); }
   });

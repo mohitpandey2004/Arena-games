@@ -311,3 +311,17 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .inv-join{background:#fff;color:#c92a10;font-weight:800;border:0;border-radius:12px;padding:9px 16px}
 .inv-x{background:#0004;border:0;border-radius:50%;width:30px;height:30px}
 @keyframes invin{from{transform:translateY(-70px);opacity:0}to{transform:none;opacity:1}}
+
+/* compact player cards (up to 4 in one row) */
+.players.n3,.players.n4{grid-template-columns:repeat(var(--n),1fr);gap:5px;left:6px;right:6px}
+.players.n3{--n:3}.players.n4{--n:4}
+.players.n3 .pl2,.players.n4 .pl2{padding:4px 5px 4px 4px;gap:5px;min-height:40px;border-radius:13px}
+.players.n3 .pav,.players.n4 .pav{width:28px;height:28px;font-size:14px;border-width:1.5px}
+.players.n3 .pav em,.players.n4 .pav em{width:13px;height:13px;font-size:8px;right:-4px;bottom:-3px}
+.players.n3 .pinfo b,.players.n4 .pinfo b{font-size:11px}
+.players.n3 .pdots i,.players.n4 .pdots i{width:7px;height:7px}
+.players.n3 .pdots,.players.n4 .pdots{gap:2px}
+.pl2 .pspk{position:absolute;top:-10px;left:-4px;width:26px;height:26px;font-size:13px;z-index:3;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.players.n3 .ptm,.players.n4 .ptm{right:4px;top:-9px;font-size:10px;padding:0 6px}
+.players.n3 .bub,.players.n4 .bub{left:2px;max-width:140%;font-size:12px}
+.spec-tag{top:max(190px,calc(env(safe-area-inset-top) + 178px))!important}
