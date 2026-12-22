@@ -279,7 +279,7 @@ function Rig({ ctl }: { ctl: Ctl }) {
     u.el += (c.el - u.el) * k; u.yaw += (c.yaw - u.yaw) * k; u.zoom += (c.zoom - u.zoom) * k;
     const th = u.yaw + c.base, d = dist.current * u.zoom, ce = Math.cos(u.el);
     let sx = 0, sz = 0;
-    if (ctl.shake > 0.002) { sx = (Math.random() - 0.5) * ctl.shake; sz = (Math.random() - 0.5) * ctl.shake; ctl.shake *= 0.86; } else ctl.shake = 0;
+    ctl.shake = 0;   // camera shake removed: the board stays steady when you strike or pocket
     camera.position.set(Math.sin(th) * ce * d + sx, Math.sin(u.el) * d, Math.cos(th) * ce * d + sz);
     camera.lookAt(0, -0.2, 0);
   });
