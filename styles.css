@@ -457,3 +457,13 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 .dr-go:disabled{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);box-shadow:none;opacity:.8;font-size:15px}
 .dr-wait{padding:12px;border-radius:14px;background:rgba(255,255,255,.08);font-weight:700;opacity:.9}
 .dr-leave{padding:11px;border-radius:14px;font-weight:800;font-size:15px;color:#ffb4b4;border:1.5px solid rgba(255,90,90,.55);background:rgba(255,60,60,.12)}
+
+/* Draw: whole screen scrolls, chat + input always reachable, leave button */
+.app.draw.in{overflow-y:auto;overflow-x:hidden;justify-content:flex-start;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.app.draw.in>*{flex-shrink:0}
+.dr-boardwrap{width:min(100%,calc(100dvh - 480px));min-width:240px}
+.dr-chat{flex:none;height:92px;min-height:92px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
+.dr-in{padding:2px 0 max(6px,env(safe-area-inset-bottom))}
+.dr-react{flex-wrap:wrap}
+.dr-lv{font-size:14px!important;font-weight:800;padding:4px 12px!important;color:#ffb4b4;border:1.5px solid rgba(255,90,90,.55)!important;background:rgba(255,60,60,.14)!important}
+.dr-lobby{overflow:visible}

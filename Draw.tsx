@@ -209,7 +209,18 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);
 
-  useEffect(() => { chatEnd.current?.scrollIntoView({ block: 'end' }); }, [msgs.length]);
+  useEffect(() => { { const b = chatEnd.current?.parentElement; if (b) b.scrollTop = b.scrollHeight; } }, [msgs.length]);
+
+  // tell everyone when a player leaves the room
+  const seenNames = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!v) { seenNames.current = {}; return; }
+    const prev = seenNames.current, cur = v.names || {};
+    for (const k of Object.keys(prev)) if (!(k in cur) && Number(k) !== seat) addMsg({ kind: 'sys', text: `${prev[k]} left the room 👋` });
+    seenNames.current = { ...cur };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v?.names]);
+
 
   const float = (e: string) => { const id = ++mid.current; setFloats((f) => [...f.slice(-12), { id, e, x: 10 + Math.random() * 80 }]); window.setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 2200); };
   const react = (e: string) => { float(e); send('emo', { e }); };
@@ -408,7 +419,9 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
         <div ref={chatEnd} />
       </div>
       {picker && <div className="dr-pick">{PICKER.map((e) => <button key={e} onClick={() => setText((t) => (t + e).slice(0, 60))}>{e}</button>)}</div>}
-      <div className="dr-react">{REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}</div>
+      <div className="dr-react">{REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}
+        {!lobby && <button className="dr-lv" onClick={() => { if (window.confirm('Leave this game? The others will keep playing.')) leave(true); }}>🚪 Leave</button>}
+      </div>
       <form className="dr-in" onSubmit={submit}>
         <button type="button" className="dr-emo" onClick={() => setPicker(!picker)}>😀</button>
         <input className="inp" value={text} maxLength={60} autoComplete="off"
