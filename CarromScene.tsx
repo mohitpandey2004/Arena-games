@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Canvas, ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry, RoomEnvironment } from 'three-stdlib';
@@ -334,14 +334,39 @@ function Board() {
   );
 }
 
-export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boolean; sparkles?: boolean }) {
+/** Adaptive frame loop: full speed while something moves or the player touches, slow when the board is still; none when hidden. */
+function Driver({ ctl, fps, menu }: { ctl: Ctl; fps: number; menu: boolean }) {
+  const advance = useThree((s) => s.advance);
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  const get = useThree((s) => s.get);
+  useEffect(() => {
+    setFrameloop('never');
+    const base = get().clock.elapsedTime, t0 = performance.now();
+    let raf = 0, last = 0, wake = performance.now();
+    const w = () => { wake = performance.now(); };
+    window.addEventListener('pointerdown', w, true); window.addEventListener('pointermove', w, true); window.addEventListener('input', w, true);
+    const loop = (t: number) => {
+      raf = requestAnimationFrame(loop);
+      if (document.hidden) return;
+      const act = menu || ctl.running || ctl.aim.on || ctl.fx.length > 0 || ctl.shake > 0.01 || t - wake < 1200;
+      const f = act ? fps : 12;
+      if (t - last >= 1000 / f - 3) { last = t; advance(base + (t - t0) / 1000); }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('pointerdown', w, true); window.removeEventListener('pointermove', w, true); window.removeEventListener('input', w, true); setFrameloop('always'); };
+  }, [ctl, fps, menu, advance, setFrameloop, get]);
+  return null;
+}
+
+function CarromSceneInner({ ctl, shadows, quality = 'high', menu = false }: { ctl: Ctl; shadows: boolean; sparkles?: boolean; quality?: 'high' | 'medium' | 'low'; menu?: boolean }) {
   const dragging = useRef(false);
   const down = (e: ThreeEvent<PointerEvent>) => { dragging.current = true; (e.target as any).setPointerCapture?.(e.pointerId); ctl.onDown(e.point.x, e.point.z); };
   const move = (e: ThreeEvent<PointerEvent>) => { if (dragging.current) ctl.onMove(e.point.x, e.point.z); };
   const up = () => { if (dragging.current) { dragging.current = false; ctl.onUp(); } };
   void BASE_Y; void BASE_X;
   return (
-    <Canvas flat shadows={false} dpr={[1, 2]} camera={{ fov: 40, near: 1.5, far: 90, position: [0, 12, 3] }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+    <Canvas flat shadows={false} dpr={quality === 'low' ? 1 : quality === 'medium' ? [1, 1.5] : [1, 2]} camera={{ fov: 40, near: 1.5, far: 90, position: [0, 12, 3] }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} onCreated={({ gl }) => { (window as any).__gl = gl; }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+      <Driver ctl={ctl} fps={quality === 'high' ? 60 : quality === 'medium' ? 45 : 30} menu={menu} />
       <Env />
       <Rig ctl={ctl} />
       <Orbit ctl={ctl} />
@@ -359,3 +384,5 @@ export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boole
     </Canvas>
   );
 }
+
+export default memo(CarromSceneInner);

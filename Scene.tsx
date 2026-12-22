@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, memo, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { FpsCap, fpsFor } from './perf';
 import { OrbitControls, Sparkles } from '@react-three/drei';
@@ -72,7 +72,7 @@ function Mark({ sq, color, opacity = 0.55 }: { sq: string; color: string; opacit
   );
 }
 
-export default function Scene(p: SceneProps) {
+function SceneInner(p: SceneProps) {
   const high = p.quality === 'high';
   const th = useTheme().chess;
   const squares = useMemo(() => {
@@ -87,7 +87,7 @@ export default function Scene(p: SceneProps) {
     <Canvas
       key={p.viewFrom + p.quality + (p.idle ? 'm' : 'g') + ck}
       onCreated={({ gl }) => {
-        const el = gl.domElement;
+        const el = gl.domElement; (window as any).__gl = gl;
         el.addEventListener('webglcontextlost', (e) => e.preventDefault());
         el.addEventListener('webglcontextrestored', () => setCk((k) => k + 1));
       }}
@@ -162,4 +162,12 @@ export default function Scene(p: SceneProps) {
       />
     </Canvas>
   );
+}
+
+const SceneMemo = memo(SceneInner);
+/** Re-renders the 3D tree only when real data changes (not on timer ticks); callbacks always call the latest handlers. */
+export default function Scene(p: SceneProps) {
+  const r = useRef(p); r.current = p;
+  const fn = useMemo(() => ({ onSquare: (...a: any[]) => (r.current as any).onSquare(...a) }), []);
+  return <SceneMemo {...p} {...(fn as any)} />;
 }

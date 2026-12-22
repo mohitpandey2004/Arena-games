@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, Sparkles } from '@react-three/drei';
 import { FpsCap, fpsFor } from './perf';
@@ -393,7 +393,7 @@ export interface LudoSceneProps {
   onPick: (piece: number) => void; onRoll: () => void; rollStyle: 'roll' | 'stable'; lockView: boolean; myColour: number; quality: 'high' | 'medium' | 'low'; idle: boolean;
 }
 
-export default function LudoScene(p: LudoSceneProps) {
+function LudoSceneInner(p: LudoSceneProps) {
   const [ck, setCk] = useState(0); // bumped when the GPU context is restored -> clean remount, no black textures
   const high = p.quality === 'high';
   // offsets for stacked pieces
@@ -420,7 +420,7 @@ export default function LudoScene(p: LudoSceneProps) {
     <Canvas
       key={`${p.myColour}-${p.quality}-${p.idle ? 'm' : 'g'}-${p.lockView ? 'L' : 'F'}-${ck}`}
       onCreated={({ gl }) => {
-        const el = gl.domElement;
+        const el = gl.domElement; (window as any).__gl = gl;
         el.addEventListener('webglcontextlost', (e) => e.preventDefault());
         el.addEventListener('webglcontextrestored', () => setCk((k) => k + 1));
       }}
@@ -453,4 +453,12 @@ export default function LudoScene(p: LudoSceneProps) {
         enableDamping dampingFactor={0.08} autoRotate={p.idle} autoRotateSpeed={0.6} />
     </Canvas>
   );
+}
+
+const LudoSceneMemo = memo(LudoSceneInner);
+/** Re-renders the 3D tree only when real data changes (not on timer ticks); callbacks always call the latest handlers. */
+export default function LudoScene(p: LudoSceneProps) {
+  const r = useRef(p); r.current = p;
+  const fn = useMemo(() => ({ onPick: (...a: any[]) => (r.current as any).onPick(...a), onRoll: (...a: any[]) => (r.current as any).onRoll(...a) }), []);
+  return <LudoSceneMemo {...p} {...(fn as any)} />;
 }

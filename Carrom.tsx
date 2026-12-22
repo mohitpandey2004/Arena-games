@@ -35,7 +35,6 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   const [slide, setSlide] = useState(0);
   const [msg, setMsg] = useState('Your turn — pull back and release');
   const [busy, setBusy] = useState(false);
-  const [pw, setPw] = useState<number | null>(null);
   const [pop, setPop] = useState<{ id: number; text: string; cls: string } | null>(null);
   const popId = useRef(0);
   const showPop = (text: string, cls = '') => { const id = ++popId.current; setPop({ id, text, cls }); window.setTimeout(() => setPop((p) => (p && p.id === id ? null : p)), 1500); };
@@ -119,7 +118,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
     shoot(striker.current, ang, power);
     sfx.cshoot(power); buzz(15);
     ctl.aim.on = false; ctl.shake = Math.max(ctl.shake, 0.05 + power * 0.1);
-    ctl.running = true; setPw(null); setBusy(true);
+    ctl.running = true; setBusy(true);
   };
 
   // ---- online: wait for the other player; skip their turn if they are away ----
@@ -207,18 +206,17 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   };
   ctl.onDown = (x, z) => { if (!humanTurn()) return; startPt.current = { x, z }; ctl.aim.on = false; };
   ctl.onMove = (x, z) => {
-    if (ctl.cam.multi) { startPt.current = null; ctl.aim.on = false; setPw(null); return; }
+    if (ctl.cam.multi) { startPt.current = null; ctl.aim.on = false; return; }
     const p = startPt.current; if (!p || !humanTurn()) return;
     const dx = p.x - x, dz = p.z - z, len = Math.hypot(dx, dz);
-    if (len < 0.25) { ctl.aim.on = false; setPw(null); return; }
+    if (len < 0.25) { ctl.aim.on = false; return; }
     ctl.aim.ang = Math.atan2(dz, dx); ctl.aim.power = Math.min(1, len / MAXPULL); ctl.aim.on = true;
-    setPw(ctl.aim.power);
-  };
+    };
   ctl.onUp = () => {
     const p = startPt.current; startPt.current = null;
-    if (!p || ctl.cam.multi || !humanTurn() || !ctl.aim.on) { ctl.aim.on = false; setPw(null); return; }
+    if (!p || ctl.cam.multi || !humanTurn() || !ctl.aim.on) { ctl.aim.on = false; return; }
     const fwd = mySide() === 'W' ? Math.sin(ctl.aim.ang) < -0.05 : Math.sin(ctl.aim.ang) > 0.05;
-    if (!fwd) { ctl.aim.on = false; setPw(null); setMsg('Pull back towards you, then release'); return; }
+    if (!fwd) { ctl.aim.on = false; setMsg('Pull back towards you, then release'); return; }
     fire(ctl.aim.ang, ctl.aim.power);
   };
 
@@ -280,7 +278,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
     timers.current.forEach(clearTimeout); timers.current = []; cancelAnimationFrame(raf.current); clearTimeout(skipTimer.current);
     g.current = newGame(); striker.current = makeStriker('W', 0);
     ctl.running = false; ctl.aim.on = false; remote.current = null; animating.current = false; latest.current = null; seqRef.current = 0;
-    setSlide(0); setBusy(false); setPw(null); setPop(null);
+    setSlide(0); setBusy(false); setPop(null);
   };
   const begin = () => {
     modeRef.current = 'cpu'; setMode('cpu'); setRoom(null); setRoomCode(null); saveCarromRoom(null); setSaved(null); setWait(false);
@@ -373,7 +371,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   if (screen === 'menu') {
     return (
       <div className="app carrom">
-        <CarromScene key="menu" ctl={menuCtl} shadows={quality !== 'low'} sparkles={quality === 'high'} />
+        <CarromScene key="menu" menu ctl={menuCtl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
         <button className="back" onClick={onBack}>← All Games</button>
         <div className="menu">
           <h1>CARROM <span>3D</span></h1>
@@ -426,7 +424,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   const winnerName = gs.winner ? (gs.winner === me ? 'You' : opName) : '';
   return (
     <div className="app carrom">
-      <CarromScene key={nonce} ctl={ctl} shadows={quality !== 'low'} sparkles={quality === 'high'} />
+      <CarromScene key={nonce} ctl={ctl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
       <div className="ctop">
         <div className={'pcard' + (gs.turn === me && !gs.winner ? ' on' : '')}>
           <div className="av you">😎</div><b>{online ? (getName() || 'You') : 'You'}</b>
