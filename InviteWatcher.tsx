@@ -33,7 +33,7 @@ export default function InviteWatcher() {
       {list.slice(0, 2).map((i) => (
         <div key={i.id} className="inv-card">
           <div className="inv-av">{(i.from_name || '?')[0].toUpperCase()}</div>
-          <div className="inv-tx"><b>{i.from_name}</b><span>invited you to play {i.game === 'ludo' ? 'Ludo 🎲' : i.game === 'carrom' ? 'Carrom 🎯' : 'Chess ♞'}</span></div>
+          <div className="inv-tx"><b>{i.from_name}</b><span>invited you to play {i.game === 'ludo' ? 'Ludo 🎲' : i.game === 'carrom' ? 'Carrom 🎯' : i.game === 'draw' ? 'Draw & Guess 🎨' : 'Chess ♞'}</span></div>
           <button className="inv-join" onClick={() => join(i)}>Join</button>
           <button className="inv-x" onClick={() => drop(i.id)}>✕</button>
         </div>))}

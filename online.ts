@@ -146,7 +146,7 @@ export async function getMyStats(): Promise<MyStats | null> {
 
 // ---------- Friends + invites (logged-in players only) ----------
 export interface FriendRow { id: string; name: string; kind: 'friend' | 'incoming' | 'outgoing' }
-export interface InviteRow { id: number; from_name: string; game: 'chess' | 'ludo' | 'carrom'; room_code: string }
+export interface InviteRow { id: number; from_name: string; game: 'chess' | 'ludo' | 'carrom' | 'draw'; room_code: string }
 const rpc = async (fn: string, args: Record<string, unknown>) => {
   const { data, error } = await supabase.rpc(fn, { p_session: getSession(), ...args });
   if (error) throw new Error(error.message);
@@ -156,7 +156,7 @@ export const friendCode = async () => (await rpc('friend_code', {})) as string;
 export const friendAdd = async (code: string) => (await rpc('friend_add', { p_code: code })) as string;
 export const friendsList = async () => ((await rpc('friends_list', {})) || []) as FriendRow[];
 export const friendRespond = async (id: string, accept: boolean) => { await rpc('friend_respond', { p_other: id, p_accept: accept }); };
-export const inviteSend = async (friend: string, game: 'chess' | 'ludo' | 'carrom', room: string) => { await rpc('invite_send', { p_friend: friend, p_game: game, p_room: room }); };
+export const inviteSend = async (friend: string, game: 'chess' | 'ludo' | 'carrom' | 'draw', room: string) => { await rpc('invite_send', { p_friend: friend, p_game: game, p_room: room }); };
 export const invitesGet = async () => ((await rpc('invites_get', {})) || []) as InviteRow[];
 export const inviteDismiss = async (id: number) => { await rpc('invite_dismiss', { p_id: id }); };
 
@@ -190,3 +190,28 @@ export const saveCarromRoom = (code: string | null) => {
   try { code ? localStorage.setItem('ag_croom', code) : localStorage.removeItem('ag_croom'); } catch { /* ignore */ }
 };
 export const savedCarromRoom = () => { try { return localStorage.getItem('ag_croom'); } catch { return null; } };
+
+// ---------- Draw & Guess (2-8 players) ----------
+export interface DrawState {
+  phase: 'lobby' | 'choosing' | 'drawing' | 'reveal' | 'over';
+  round: number; rounds: number; dsecs: number; order: number[]; idx: number; drawer?: number;
+  endsAt?: number; total?: number; hint?: string; wordLen?: number; hintLv?: number;
+  scores: Record<string, number>; solved: number[]; lastWord?: string | null; seq: number;
+}
+export interface DrawView { st: DrawState; names: Record<string, string>; status: string; now: number }
+const drpc = async (fn: string, args: Record<string, unknown>) => {
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) throw new Error(error.message);
+  return data;
+};
+export const drawCreate = async (name: string, rounds: number, secs: number) => (await drpc('draw_create', { p_token: getToken(), p_name: name, p_rounds: rounds, p_secs: secs })) as { code: string; seat: number };
+export const drawJoin = async (code: string, name: string) => (await drpc('draw_join', { p_code: code, p_token: getToken(), p_name: name })) as { code: string; seat: number };
+export const drawStart = async (code: string) => (await drpc('draw_start', { p_code: code, p_token: getToken() })) as DrawView;
+export const drawSync = async (code: string) => (await drpc('draw_sync', { p_code: code })) as DrawView | null;
+export const drawTick = async (code: string) => (await drpc('draw_tick', { p_code: code, p_token: getToken() })) as DrawView | null;
+export const drawChoices = async (code: string) => (await drpc('draw_choices', { p_code: code, p_token: getToken() })) as { choices?: string[]; word?: string } | null;
+export const drawPick = async (code: string, idx: number) => (await drpc('draw_pick', { p_code: code, p_token: getToken(), p_idx: idx })) as DrawView;
+export const drawGuess = async (code: string, text: string) => (await drpc('draw_guess', { p_code: code, p_token: getToken(), p_text: text })) as { ok: boolean; pts?: number; close?: boolean; skip?: boolean };
+export const drawLeave = async (code: string) => { await supabase.rpc('draw_leave', { p_code: code, p_token: getToken() }); };
+export const saveDrawRoom = (code: string | null) => { try { code ? localStorage.setItem('ag_droom', code) : localStorage.removeItem('ag_droom'); } catch { /* ignore */ } };
+export const savedDrawRoom = () => { try { return localStorage.getItem('ag_droom'); } catch { return null; } };

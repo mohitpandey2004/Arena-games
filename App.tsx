@@ -8,6 +8,7 @@ import { PieceData, PColor, applyMove, findKing, piecesFromChess } from './game'
 import { setSound, sfx } from './sound';
 import Ludo from './Ludo';
 import Carrom from './Carrom';
+import Draw from './Draw';
 import Hub from './Hub';
 import {
   Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, rematch, saveName, saveRoom, savedRoom, sendMove, supabase,
@@ -28,7 +29,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const ludoParam = (new URLSearchParams(location.search).get('ludo') || '').toUpperCase().slice(0, 5);
   const chessParam = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
-  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom'>(() => {
+  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom' | 'draw'>(() => {
     try {
       if (ludoParam || localStorage.getItem('ag_lroom')) return 'ludo';
       if (chessParam || localStorage.getItem('ag_room')) return 'chess';
@@ -39,6 +40,8 @@ export default function App() {
   const [ludoKey, setLudoKey] = useState(0);
   const [carromCode, setCarromCode] = useState('');
   const [carromKey, setCarromKey] = useState(0);
+  const [drawCode, setDrawCode] = useState('');
+  const [drawKey, setDrawKey] = useState(0);
 
   // friend panel
   const [friendOpen, setFriendOpen] = useState(() => !!chessParam);
@@ -231,8 +234,9 @@ export default function App() {
   // friend invite accepted from the global banner (works from any screen)
   useEffect(() => {
     const h = (e: Event) => {
-      const { game, code } = (e as CustomEvent).detail as { game: 'chess' | 'ludo' | 'carrom'; code: string };
-      if (game === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); setView('carrom'); }
+      const { game, code } = (e as CustomEvent).detail as { game: 'chess' | 'ludo' | 'carrom' | 'draw'; code: string };
+      if (game === 'draw') { setDrawCode(code); setDrawKey((k) => k + 1); setView('draw'); }
+      else if (game === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); setView('carrom'); }
       else if (game === 'ludo') { setLudoWatch(''); setLudoCode(code); setLudoKey((k) => k + 1); setView('ludo'); }
       else { setJoinCode(code); setFriendOpen(true); setScreen('menu'); setView('chess'); }
     };
@@ -399,11 +403,15 @@ export default function App() {
         quality={quality} sound={sound}
         onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}
         onSound={() => setSoundState(!sound)}
-        onOpen={(g) => { if (g === 'ludo') setLudoCode(''); if (g === 'carrom') setCarromCode(''); setView(g); }}
+        onOpen={(g) => { if (g === 'ludo') setLudoCode(''); if (g === 'carrom') setCarromCode(''); if (g === 'draw') setDrawCode(''); setView(g); }}
         onWatch={(g, code) => { if (g === 'ludo') setLudoWatch(code); else setWatchChess(code); setView(g); }}
-        onJoinCode={(g, code) => { if (g === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); } else if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
+        onJoinCode={(g, code) => { if (g === 'draw') { setDrawCode(code); setDrawKey((k) => k + 1); } else if (g === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); } else if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
       />
     );
+  }
+
+  if (view === 'draw') {
+    return <Draw key={drawKey} initialCode={drawCode || undefined} onBack={() => { setDrawCode(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (view === 'carrom') {

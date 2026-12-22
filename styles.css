@@ -367,3 +367,68 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 
 .botban{position:absolute;left:12px;right:12px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px);z-index:30;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;border-radius:16px;background:linear-gradient(135deg,#2b1b52,#14102c);border:1.5px solid #ffb02e;box-shadow:0 6px 22px rgba(0,0,0,.55),0 0 18px rgba(255,170,30,.35);font-weight:700;font-size:14px}
 .botban button{padding:10px 16px;border-radius:12px;border:0;background:linear-gradient(#ffd34e,#ff9a1a);color:#3a1d00;font-weight:800;font-size:14px;white-space:nowrap}
+
+/* ---- Draw & Guess ---- */
+.app.draw{background:radial-gradient(ellipse at 50% 20%,#5b2a9e 0%,#2a1250 55%,#120a2a 100%)}
+.dr-menu{background:linear-gradient(transparent 5%,rgba(10,6,24,.9) 60%)}
+.dr-logo{font-size:70px;filter:drop-shadow(0 6px 18px rgba(236,64,122,.6));margin-bottom:-6px}
+.app.draw .menu h1 span{color:#ff6fa8}
+.app.draw.in{display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));gap:6px;overflow:hidden}
+.dr-top{display:flex;align-items:center;gap:8px}
+.dr-x{width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);font-size:18px;font-weight:800;flex:none}
+.dr-mid{flex:1;text-align:center;min-width:0}
+.dr-mid small{display:block;opacity:.7;font-size:11px;letter-spacing:.5px}
+.dr-word{font-size:22px;font-weight:900;letter-spacing:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dr-word.mine{color:#5dff9a;text-shadow:0 0 12px rgba(93,255,154,.5)}
+.dr-timer{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;background:conic-gradient(#ffb02e,#ff7a1a);color:#3a1d00;flex:none}
+.dr-timer.low{background:#ff3b3b;color:#fff;animation:drp .6s infinite alternate}
+@keyframes drp{to{transform:scale(1.12)}}
+.dr-players{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;flex:none;scrollbar-width:none}
+.dr-p{display:flex;flex-direction:column;align-items:center;min-width:48px;padding:4px 4px 3px;border-radius:12px;background:rgba(255,255,255,.07);border:1.5px solid transparent}
+.dr-p b{font-size:10px;max-width:52px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dr-p small{font-size:11px;color:#ffd23a;font-weight:800}
+.dr-p.me{border-color:rgba(255,255,255,.35)}
+.dr-p.dw{border-color:#ffb02e;box-shadow:0 0 10px rgba(255,176,46,.55)}
+.dr-p.ok{border-color:#5dff9a;background:rgba(60,220,130,.18)}
+.dr-av{position:relative;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px}
+.dr-av i{position:absolute;right:-6px;bottom:-5px;font-size:12px;font-style:normal}
+.dr-boardwrap{position:relative;flex:none;width:min(100%,calc(100dvh - 330px));aspect-ratio:1;margin:0 auto;border-radius:14px;overflow:hidden;border:3px solid #ffd23a;box-shadow:0 6px 24px rgba(0,0,0,.5)}
+.dr-cv{width:100%;height:100%;display:block;background:#fff;touch-action:none}
+.dr-cv.can{cursor:crosshair}
+.dr-fl{position:absolute;bottom:6px;font-size:34px;animation:drfl 2.1s ease-out forwards;pointer-events:none}
+@keyframes drfl{from{transform:translateY(0);opacity:1}to{transform:translateY(-230px) scale(1.4);opacity:0}}
+.dr-ov{position:absolute;inset:0;background:rgba(20,8,44,.9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center}
+.dr-ov p{margin:0;font-weight:700}
+.dr-choice{width:80%;padding:13px;border-radius:14px;border:2px solid #ffd23a;background:linear-gradient(#ff8fb8,#ec407a);color:#fff;font-weight:900;font-size:18px;text-transform:capitalize}
+.dr-ov.rv h2{margin:0;font-size:32px;color:#5dff9a;text-transform:capitalize}
+.dr-gain{display:flex;justify-content:space-between;width:70%;padding:5px 12px;border-radius:10px;background:rgba(255,255,255,.1)}
+.dr-gain b{color:#5dff9a}
+.dr-tools{display:flex;flex-direction:column;gap:5px;flex:none}
+.dr-colors{display:flex;gap:6px;justify-content:center}
+.dr-c{width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.35);flex:none}
+.dr-c.on{border-color:#fff;transform:scale(1.2);box-shadow:0 0 8px #fff}
+.dr-tool2{display:flex;gap:6px;justify-content:center}
+.dr-sz,.dr-tb{width:42px;height:34px;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;font-size:17px}
+.dr-sz i{display:block;border-radius:50%;background:#fff}
+.dr-sz.on,.dr-tb.on{border-color:#ffd23a;background:rgba(255,210,58,.25)}
+.dr-chat{flex:1;min-height:50px;overflow-y:auto;padding:6px 8px;border-radius:12px;background:rgba(0,0,0,.3);font-size:13px;display:flex;flex-direction:column;gap:2px}
+.dm.chat b{color:#9fd0ff}
+.dm.ok{color:#5dff9a;font-weight:800}
+.dm.sys{color:#ffd23a;font-weight:700}
+.dm.close{color:#ffb02e;font-style:italic}
+.dr-pick{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;flex:none;background:rgba(0,0,0,.4);border-radius:10px;padding:4px}
+.dr-pick button{font-size:20px;padding:2px}
+.dr-react{display:flex;gap:6px;justify-content:center;flex:none}
+.dr-react button{font-size:22px;padding:2px 8px;border-radius:12px;background:rgba(255,255,255,.08)}
+.dr-in{display:flex;gap:6px;flex:none}
+.dr-in .inp{flex:1}.dr-in .primary{width:72px}
+.dr-emo{width:44px;border-radius:12px;background:rgba(255,255,255,.1);font-size:22px;flex:none}
+.dr-snd{position:absolute;right:58px;top:max(8px,env(safe-area-inset-top));width:0;height:0;overflow:hidden;opacity:0}
+.dr-lobby{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;overflow-y:auto;padding:6px 4px;text-align:center}
+.dr-lobby .primary{max-width:380px;width:100%}
+.dr-rank{width:100%;max-width:380px;display:flex;flex-direction:column;gap:5px}
+.dr-rank .rk{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.09)}
+.dr-rank .rk.me{border:1.5px solid #ffd23a}
+.dr-rank .rk span{width:28px;font-size:20px}.dr-rank .rk b{flex:1;text-align:left}.dr-rank .rk em{font-style:normal;font-weight:900;color:#ffd23a}
+.app.draw.in{touch-action:manipulation}
+.dr-chat,.dr-lobby{touch-action:pan-y}.dr-players{touch-action:pan-x}

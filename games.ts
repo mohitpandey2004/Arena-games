@@ -1,6 +1,6 @@
 // Add a new game here and it shows up on the hub automatically.
 export interface GameDef {
-  id: 'chess' | 'ludo' | 'carrom';
+  id: 'chess' | 'ludo' | 'carrom' | 'draw';
   title: string;
   tagline: string;
   icon: string;
@@ -16,4 +16,6 @@ export const GAMES: GameDef[] = [
     from: '#1a1030', to: '#e53935', chips: ['🤖 Computer', '👥 2–4 players'] },
   { id: 'carrom', title: 'Carrom 3D', tagline: 'Flick the striker, pocket your coins, cover the Queen.', icon: '🎯',
     from: '#2a1808', to: '#d99a2b', chips: ['🤖 Computer', '👥 Friend (room code)'] },
+  { id: 'draw', title: 'Draw & Guess', tagline: 'One draws, everyone guesses the word. Fast, funny, 2–8 players.', icon: '🎨',
+    from: '#2a1040', to: '#ec407a', chips: ['👥 2–8 players', '😂 Emoji'] },
 ];
