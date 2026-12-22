@@ -371,7 +371,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   if (screen === 'menu') {
     return (
       <div className="app carrom">
-        <CarromScene key="menu" menu ctl={menuCtl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
+        <CarromScene key="scene" menu={true} ctl={menuCtl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
         <button className="back" onClick={onBack}>← All Games</button>
         <div className="menu">
           <h1>CARROM <span>3D</span></h1>
@@ -424,7 +424,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   const winnerName = gs.winner ? (gs.winner === me ? 'You' : opName) : '';
   return (
     <div className="app carrom">
-      <CarromScene key={nonce} ctl={ctl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
+      <CarromScene key="scene" menu={false} ctl={ctl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
       <div className="ctop">
         <div className={'pcard' + (gs.turn === me && !gs.winner ? ' on' : '')}>
           <div className="av you">😎</div><b>{online ? (getName() || 'You') : 'You'}</b>

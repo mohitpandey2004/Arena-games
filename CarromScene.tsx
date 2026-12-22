@@ -21,7 +21,10 @@ export interface Ctl {
 }
 
 // ---------- board texture (warm wood, orange-brown lines, red baseline circles, rosette centre) ----------
-function boardTexture() {
+let _board: THREE.CanvasTexture | null = null;
+/** The big wood texture is painted once and reused for every new game (painting it again froze phones for ~1 s). */
+const boardTexture = () => (_board ||= paintBoard());
+function paintBoard() {
   const S = 2048, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d')!;
   const grd = g.createLinearGradient(0, 0, 0, S); grd.addColorStop(0, '#efc08a'); grd.addColorStop(0.5, '#e8b57a'); grd.addColorStop(1, '#dfa86d');
@@ -118,10 +121,11 @@ function Pieces({ ctl, shadows }: { ctl: Ctl; shadows: boolean }) {
   }, []);
   const acc = useRef(0);
   const sc = useRef<number[]>([]);
+  useEffect(() => { sc.current = []; acc.current = 0; }, [ctl]);   // a new game re-uses this canvas: start with every coin at full size
   useFrame((_, dt) => {
     const c = ctl;
     if (c.running) {
-      acc.current += Math.min(dt, 0.05);
+      acc.current += Math.min(dt, 0.034);   // never try to catch up more than ~8 steps: slow phones play slightly slower instead of freezing
       const STEP = 1 / 240;
       while (acc.current >= STEP) { step(c.bodies, STEP, c.events); acc.current -= STEP; }
       if (c.events.length) {
