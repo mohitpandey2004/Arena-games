@@ -8,7 +8,7 @@ function ac() {
     if (!C) return null;
     ctx = new C();
     const c = ctx!.createDynamicsCompressor(); c.threshold.value = -18; c.ratio.value = 5; c.attack.value = 0.003; c.release.value = 0.15;
-    const lp = ctx!.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 7500; lp.Q.value = 0.4;
+    const lp = ctx!.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 11000; lp.Q.value = 0.4;
     const g = ctx!.createGain(); g.gain.value = 0.85;
     lp.connect(c); c.connect(g); g.connect(ctx!.destination); master = lp;
   }
@@ -68,41 +68,26 @@ export const sfx = {
   out: () => { tone(300, 0.1, 'triangle', 0.22, 0, 220); tone(600, 0.14, 'triangle', 0.2, 0.08); },
   pop: () => { tone(880, 0.06, 'sine', 0.14); tone(1320, 0.07, 'sine', 0.1, 0.05); },
   emoji: () => { tone(700, 0.07, 'sine', 0.15, 0, 300); },
-  // ---- Carrom (soft, warm wood sounds; rate-limited so it never turns into noise) ----
-  chit: (v: number) => { // soft wooden "tok"
-    const now = performance.now(); if (now - lastChit < 55) return; lastChit = now;
-    const k = Math.min(1, v / 14), r = 0.95 + Math.random() * 0.1;
-    tone(820 * r, 0.06, 'sine', 0.05 + k * 0.13);
-    tone(260 * r, 0.08, 'sine', 0.06 + k * 0.12, 0, -70);
-    noise(0.012, 0.03 + k * 0.05, 0, 1200, 3200);
+  // ---- Carrom: short, crisp "tak" clicks like the reference game (no hiss, no rumble) ----
+  chit: (v: number) => {
+    const now = performance.now(); if (now - lastChit < 40) return; lastChit = now;
+    const k = Math.min(1, v / 14), r = 0.93 + Math.random() * 0.14;
+    noise(0.014, 0.07 + k * 0.2, 0, 2600, 9500);
+    tone(3900 * r, 0.022, 'sine', 0.03 + k * 0.1);
+    tone(1250 * r, 0.035, 'triangle', 0.025 + k * 0.07);
   },
-  cwall: (v: number) => { // dull cushion thud
-    const now = performance.now(); if (now - lastWall < 90) return; lastWall = now;
-    const k = Math.min(1, v / 14); tone(130, 0.1, 'sine', 0.07 + k * 0.16, 0, -45);
+  cwall: (v: number) => {
+    const now = performance.now(); if (now - lastWall < 70) return; lastWall = now;
+    const k = Math.min(1, v / 14);
+    noise(0.02, 0.05 + k * 0.13, 0, 700, 3200); tone(950, 0.04, 'sine', 0.04 + k * 0.09, 0, -300);
   },
-  cpocket: () => { // soft drop into the net + gentle ding
-    const now = performance.now(); if (now - lastPocket < 120) return; lastPocket = now;
-    tone(460, 0.2, 'sine', 0.2, 0, -260); tone(150, 0.22, 'sine', 0.2, 0.04, -50);
-    tone(1175, 0.3, 'sine', 0.05, 0.1);
+  cpocket: () => {
+    const now = performance.now(); if (now - lastPocket < 100) return; lastPocket = now;
+    tone(330, 0.13, 'sine', 0.17, 0, -170); noise(0.022, 0.09, 0, 1500, 6000); tone(1250, 0.12, 'sine', 0.035, 0.05);
   },
-  slide: (speed: number) => { // very quiet low rumble while pieces glide (no hiss)
-    if (!enabled) { slideStop(); return; }
-    const a = ac(); if (!a) return;
-    if (!slideNode) {
-      const n = a.sampleRate * 2, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
-      let last = 0; for (let i = 0; i < n; i++) { last = (last + (Math.random() * 2 - 1) * 0.06) / 1.02; d[i] = last * 8; }
-      const src = a.createBufferSource(); src.buffer = buf; src.loop = true;
-      const bp = a.createBiquadFilter(); bp.type = 'lowpass'; bp.Q.value = 0.5; bp.frequency.value = 380;
-      const g = a.createGain(); g.gain.value = 0;
-      src.connect(bp); bp.connect(g); g.connect(master || a.destination); src.start();
-      slideNode = { g, bp };
-    }
-    const k = Math.min(1, speed / 18);
-    slideNode.g.gain.setTargetAtTime(speed < 0.3 ? 0 : 0.01 + k * 0.035, a.currentTime, 0.08);
-    slideNode.bp.frequency.setTargetAtTime(300 + k * 300, a.currentTime, 0.1);
-  },
+  slide: (_speed: number) => { slideStop(); },
   slideStop: () => slideStop(),
-  cshoot: (p: number) => { tone(210 + p * 70, 0.09, 'sine', 0.22, 0, -110); noise(0.02, 0.07, 0, 900, 2600); },
+  cshoot: (p: number) => { noise(0.018, 0.12 + p * 0.12, 0, 1800, 9000); tone(1500, 0.03, 'sine', 0.07 + p * 0.06); tone(300, 0.05, 'sine', 0.08 + p * 0.05, 0, -100); },
   // ---- shared / chess ----
   move: () => { tone(220, 0.09, 'triangle', 0.25, 0, -60); },
   capture: () => { tone(150, 0.16, 'sawtooth', 0.22, 0, -90); tone(90, 0.2, 'square', 0.12, 0.02); },

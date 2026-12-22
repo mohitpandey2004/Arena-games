@@ -4,12 +4,12 @@ export interface Body { id: number; kind: Kind; x: number; y: number; vx: number
 export type Side = 'W' | 'B';
 
 export const HALF = 5;               // playing area is [-5,5] x [-5,5]
-export const COIN_R = 0.2;
-export const STRIKER_R = 0.28;
-export const POCKET_R = 0.43;
-export const POCKETS: [number, number][] = [[-4.9, -4.9], [4.9, -4.9], [4.9, 4.9], [-4.9, 4.9]];
-export const BASE_Y = 3.75;          // human baseline (bottom, +y) ; computer uses -BASE_Y
-export const BASE_X = 3.4;
+export const COIN_R = 0.235;
+export const STRIKER_R = 0.31;
+export const POCKET_R = 0.5;
+export const POCKETS: [number, number][] = [[-4.62, -4.62], [4.62, -4.62], [4.62, 4.62], [-4.62, 4.62]];
+export const BASE_Y = 3.4;          // human baseline (bottom, +y) ; computer uses -BASE_Y
+export const BASE_X = 2.75;
 export const MAX_SPEED = 26;
 const FRIC = 1.45, STOP_DECEL = 0.45, STOP_V = 0.05;
 const DT = 1 / 240;

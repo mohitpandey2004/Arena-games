@@ -9,7 +9,7 @@ import { sfx } from './sound';
 interface Props { quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; sound: boolean; onSound: () => void; initialCode?: string }
 
 const MAXPULL = 4.5;
-const SLIDE = 3.3;
+const SLIDE = 2.75;
 const VIEWS = { top: 1.535, '3d': 1.0, low: 0.72 } as const;
 type View = keyof typeof VIEWS;
 const VIEW_LABEL: Record<View, string> = { top: 'Top', '3d': '3D', low: 'Low' };

@@ -22,41 +22,49 @@ export interface Ctl {
 
 // ---------- board texture (warm wood, orange-brown lines, red baseline circles, rosette centre) ----------
 function boardTexture() {
-  const S = 1536, c = document.createElement('canvas'); c.width = c.height = S;
+  const S = 2048, c = document.createElement('canvas'); c.width = c.height = S;
   const g = c.getContext('2d')!;
-  const grd = g.createLinearGradient(0, 0, S, S); grd.addColorStop(0, '#e9bb82'); grd.addColorStop(0.5, '#dca669'); grd.addColorStop(1, '#d19a5e');
+  const grd = g.createLinearGradient(0, 0, 0, S); grd.addColorStop(0, '#efc08a'); grd.addColorStop(0.5, '#e8b57a'); grd.addColorStop(1, '#dfa86d');
   g.fillStyle = grd; g.fillRect(0, 0, S, S);
-  // vertical wood grain
-  for (let i = 0; i < 520; i++) {
-    const x = Math.random() * S, a = 0.03 + Math.random() * 0.09;
-    g.strokeStyle = Math.random() < 0.5 ? `rgba(130,70,20,${a})` : `rgba(255,230,180,${a * 0.8})`; g.lineWidth = 0.6 + Math.random() * 2.4;
-    g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + (Math.random() - 0.5) * 30, S * 0.33, x + (Math.random() - 0.5) * 30, S * 0.66, x + (Math.random() - 0.5) * 24, S); g.stroke();
+  // fine horizontal wood grain
+  for (let i = 0; i < 900; i++) {
+    const y = Math.random() * S, a = 0.025 + Math.random() * 0.07;
+    g.strokeStyle = Math.random() < 0.55 ? `rgba(150,85,35,${a})` : `rgba(255,236,200,${a * 0.9})`; g.lineWidth = 0.6 + Math.random() * 2.2;
+    g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(S * 0.3, y + (Math.random() - 0.5) * 26, S * 0.66, y + (Math.random() - 0.5) * 26, S, y + (Math.random() - 0.5) * 20); g.stroke();
   }
-  for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(120,60,10,${0.03 + Math.random() * 0.03})`; g.fillRect(Math.random() * S, 0, 20 + Math.random() * 60, S); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(130,70,20,${0.02 + Math.random() * 0.03})`; g.fillRect(0, Math.random() * S, S, 14 + Math.random() * 50); }
   const u = S / (HALF * 2), P = (v: number) => (v + HALF) * u;
-  const LINE = '#b8672b', RED = '#d3432b';
-  g.strokeStyle = LINE; g.lineWidth = 3.2; g.lineCap = 'round';
+  const LINE = '#c27a3c';
+  g.strokeStyle = LINE; g.lineWidth = 4; g.lineCap = 'round';
   const stadium = (cx: number, cy: number, horiz: boolean) => {
     const L = BASE_X, r = 0.3;
     g.beginPath();
     if (horiz) { g.moveTo(P(cx - L), P(cy - r)); g.lineTo(P(cx + L), P(cy - r)); g.arc(P(cx + L), P(cy), r * u, -Math.PI / 2, Math.PI / 2); g.lineTo(P(cx - L), P(cy + r)); g.arc(P(cx - L), P(cy), r * u, Math.PI / 2, -Math.PI / 2); }
     else { g.moveTo(P(cx - r), P(cy - L)); g.lineTo(P(cx - r), P(cy + L)); g.arc(P(cx), P(cy + L), r * u, Math.PI, 0, true); g.lineTo(P(cx + r), P(cy - L)); g.arc(P(cx), P(cy - L), r * u, 0, Math.PI, true); }
-    g.closePath(); g.fillStyle = 'rgba(255,240,210,0.10)'; g.fill(); g.stroke();
-    for (const s of [-L, L]) { g.beginPath(); g.arc(P(horiz ? cx + s : cx), P(horiz ? cy : cy + s), 0.215 * u, 0, Math.PI * 2); g.fillStyle = RED; g.fill(); g.lineWidth = 2.5; g.stroke(); }
-    g.lineWidth = 3.2;
+    g.closePath(); g.stroke();
+    for (const sg of [-L, L]) { // golden dots with a brown ring
+      const x = P(horiz ? cx + sg : cx), y = P(horiz ? cy : cy + sg);
+      g.beginPath(); g.arc(x, y, 0.3 * u, 0, Math.PI * 2); g.fillStyle = '#eaa728'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#c9772c'; g.stroke();
+    }
+    g.lineWidth = 4; g.strokeStyle = LINE;
   };
   stadium(0, BASE_Y, true); stadium(0, -BASE_Y, true); stadium(BASE_Y, 0, false); stadium(-BASE_Y, 0, false);
-  // centre rosette
-  g.beginPath(); g.arc(P(0), P(0), 1.75 * u, 0, Math.PI * 2); g.stroke();
-  for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2 + Math.PI / 4; g.beginPath(); g.arc(P(Math.cos(a) * 0.55), P(Math.sin(a) * 0.55), 0.95 * u, 0, Math.PI * 2); g.lineWidth = 2.2; g.stroke(); }
-  g.lineWidth = 3.2; g.beginPath(); g.arc(P(0), P(0), 0.62 * u, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(P(0), P(0), 0.5 * u, 0, Math.PI * 2); g.fillStyle = 'rgba(200,70,40,0.55)'; g.fill();
-  // corner diagonals + arrow circles
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-    g.beginPath(); g.moveTo(P(sx * 4.6), P(sy * 4.6)); g.lineTo(P(sx * 2.95), P(sy * 2.95)); g.stroke();
-    g.beginPath(); g.arc(P(sx * 2.7), P(sy * 2.7), 0.27 * u, 0, Math.PI * 2); g.stroke();
+  // carved centre mandala (engraved, slightly darker than the wood)
+  const ENG = 'rgba(160,88,36,0.75)';
+  g.strokeStyle = ENG; g.lineWidth = 3;
+  const ring = (r: number, w = 3) => { g.lineWidth = w; g.beginPath(); g.arc(P(0), P(0), r * u, 0, Math.PI * 2); g.stroke(); };
+  ring(1.8, 5); ring(1.62, 2.5); ring(0.95, 3); ring(0.62, 3); ring(0.34, 3);
+  for (let k = 0; k < 12; k++) { // outer petals
+    const a = (k * Math.PI) / 6; g.save(); g.translate(P(0), P(0)); g.rotate(a);
+    g.beginPath(); g.ellipse(0, -1.28 * u, 0.2 * u, 0.3 * u, 0, 0, Math.PI * 2); g.lineWidth = 2.6; g.stroke();
+    g.beginPath(); g.moveTo(0, -0.97 * u); g.lineTo(-0.14 * u, -1.16 * u); g.lineTo(0, -1.6 * u); g.lineTo(0.14 * u, -1.16 * u); g.closePath(); g.lineWidth = 2.2; g.stroke(); g.restore();
   }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  for (let k = 0; k < 8; k++) { // inner petals
+    const a = (k * Math.PI) / 4; g.save(); g.translate(P(0), P(0)); g.rotate(a);
+    g.beginPath(); g.ellipse(0, -0.48 * u, 0.1 * u, 0.2 * u, 0, 0, Math.PI * 2); g.lineWidth = 2.4; g.stroke(); g.restore();
+  }
+  g.beginPath(); g.arc(P(0), P(0), 0.2 * u, 0, Math.PI * 2); g.fillStyle = 'rgba(200,100,40,0.35)'; g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t;
 }
 
 const lathe = (r: number, h: number) => {
@@ -302,32 +310,25 @@ function Orbit({ ctl }: { ctl: Ctl }) {
 
 function Board() {
   const tex = useMemo(boardTexture, []);
-  const rail = useMemo(() => new RoundedBoxGeometry(11.5, 0.34, 0.64, 4, 0.1), []);
-  const cap = useMemo(() => new RoundedBoxGeometry(2.5, 0.12, 0.7, 4, 0.05), []);
-  const gold = <meshStandardMaterial color="#f0b323" metalness={0.45} roughness={0.42} />;
-  const navy = <meshPhysicalMaterial color="#2a3270" roughness={0.6} metalness={0.05} clearcoat={0.2} />;
-  const rails: [number, number, number][] = [[0, -5.32, 0], [0, 5.32, 0], [-5.32, 0, Math.PI / 2], [5.32, 0, Math.PI / 2]];
+  const rail = useMemo(() => new RoundedBoxGeometry(11.2, 0.3, 0.4, 4, 0.08), []);
+  const cap = useMemo(() => new RoundedBoxGeometry(1.7, 0.1, 0.36, 4, 0.1), []);
+  const gold = <meshStandardMaterial color="#ffc21a" metalness={0.35} roughness={0.38} />;
+  const navy = <meshPhysicalMaterial color="#4a2a62" roughness={0.65} metalness={0.05} clearcoat={0.25} />;
+  const rails: [number, number, number][] = [[0, -5.2, 0], [0, 5.2, 0], [-5.2, 0, Math.PI / 2], [5.2, 0, Math.PI / 2]];
   return (
     <group>
-      <mesh position={[0, -0.36, 0]}><boxGeometry args={[11.8, 0.6, 11.8]} />{navy}</mesh>
-      {/* gold trim round the base + soft ground shadow (visible in 3D views) */}
-      <mesh position={[0, -0.3, 0]}><boxGeometry args={[11.92, 0.07, 11.92]} />{gold}</mesh>
+      <mesh position={[0, -0.36, 0]}><boxGeometry args={[11.5, 0.6, 11.5]} />{navy}</mesh>
       <mesh position={[0, -0.8, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[19, 19]} /><meshBasicMaterial map={shadowTex} transparent opacity={0.8} depthWrite={false} /></mesh>
-      {[-1, 1].map((sg) => (<group key={'trim' + sg}>
-        <mesh position={[0, 0.236, sg * 5.03]}><boxGeometry args={[10.1, 0.025, 0.05]} />{gold}</mesh>
-        <mesh position={[sg * 5.03, 0.236, 0]}><boxGeometry args={[0.05, 0.025, 10.1]} />{gold}</mesh>
-      </group>))}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[10.04, 10.04]} /><meshPhysicalMaterial map={tex} roughness={0.5} clearcoat={0.3} clearcoatRoughness={0.4} /></mesh>
       {rails.map(([x, z, r], i) => <mesh key={i} geometry={rail} position={[x, 0.06, z]} rotation={[0, r, 0]} >{navy}</mesh>)}
       {/* golden corner brackets */}
       {[[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([sx, sy], i) => ([
-        <mesh key={'a' + i} geometry={cap} position={[sx * 4.45, 0.27, sy * 5.32]}>{gold}</mesh>,
-        <mesh key={'b' + i} geometry={cap} position={[sx * 5.32, 0.27, sy * 4.45]} rotation={[0, Math.PI / 2, 0]}>{gold}</mesh>]))}
+        <mesh key={'a' + i} geometry={cap} position={[sx * 4.42, 0.25, sy * 5.2]}>{gold}</mesh>,
+        <mesh key={'b' + i} geometry={cap} position={[sx * 5.2, 0.25, sy * 4.42]} rotation={[0, Math.PI / 2, 0]}>{gold}</mesh>]))}
       {POCKETS.map(([px, py], i) => (
         <group key={'p' + i} position={[px * 1.0, 0, py * 1.0]}>
-          <mesh position={[0, 0.34, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.52, 40]} /><meshBasicMaterial color="#050507" /></mesh>
-          <mesh position={[0, 0.341, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.46, 0.52, 40]} /><meshBasicMaterial color="#17171c" /></mesh>
-          <mesh position={[0, 0.345, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.52, 0.6, 40]} />{gold}</mesh>
+          <mesh position={[0, 0.34, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.5, 48]} /><meshBasicMaterial color="#08080a" /></mesh>
+          <mesh position={[0, 0.341, 0]} rotation={[-Math.PI / 2, 0, 0]}><ringGeometry args={[0.5, 0.56, 48]} /><meshBasicMaterial color="#1c1d20" /></mesh>
         </group>))}
     </group>
   );
@@ -340,7 +341,7 @@ export default function CarromScene({ ctl, shadows }: { ctl: Ctl; shadows: boole
   const up = () => { if (dragging.current) { dragging.current = false; ctl.onUp(); } };
   void BASE_Y; void BASE_X;
   return (
-    <Canvas flat shadows={false} dpr={[1, 1.5]} camera={{ fov: 40, near: 1.5, far: 90, position: [0, 12, 3] }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+    <Canvas flat shadows={false} dpr={[1, 2]} camera={{ fov: 40, near: 1.5, far: 90, position: [0, 12, 3] }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
       <Env />
       <Rig ctl={ctl} />
       <Orbit ctl={ctl} />
