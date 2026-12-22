@@ -325,7 +325,7 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
         {!lobby && !over ? <div className={'dr-timer' + (lowTime ? ' low' : '')}>{left}</div> : <button className="dr-x" onClick={() => setHelp(true)}>?</button>}
       </div>
 
-      <div className="dr-players">
+      <div className="dr-players" style={lobby ? { display: 'none' } : undefined}>
         {seats.map((s) => (
           <div key={s} className={'dr-p' + (s === st.drawer && !lobby && !over ? ' dw' : '') + (st.solved.includes(s) ? ' ok' : '') + (s === seat ? ' me' : '')}>
             <div className="dr-av" style={{ background: AV[s % 8] }}>{nm(s)[0].toUpperCase()}{s === st.drawer && !lobby && !over && <i>✏️</i>}{st.solved.includes(s) && <i>✓</i>}</div>
@@ -336,17 +336,34 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
       {lobby || over ? (
         <div className="dr-lobby">
           {lobby && (<>
-            <p className="sub">Share this code with your friends</p>
-            <div className="bigcode">{code}</div>
-            <div className="row" style={{ gap: 8 }}>
-              <button className="primary sm" onClick={share}>📤 Share</button>
-              <button className="ghost" style={{ marginTop: 8 }} onClick={() => setInviteOpen(true)}>👥 Invite</button>
+            <div className="dr-card">
+              <small>ROOM CODE</small>
+              <div className="dr-code">{code}</div>
+              <div className="dr-acts">
+                <button className="dr-act pri" onClick={share}>📤 Share</button>
+                <button className="dr-act" onClick={() => setInviteOpen(true)}>👥 Invite</button>
+              </div>
             </div>
-            <p className="sub">{seats.length}/8 joined: {seats.map(nm).join(', ')}</p>
-            {seat === host ? (<>
-              <p className="sub small">{st.rounds} rounds · {st.dsecs}s to draw each</p>
-              <button className="primary" disabled={seats.length < 2} onClick={start}>{seats.length < 2 ? 'Waiting for players…' : '▶ Start game'}</button>
-            </>) : <p className="sub">Waiting for {nm(host)} to start…</p>}
+            <div className="dr-slotsh"><b>Players</b><span>{seats.length}/8</span></div>
+            <div className="dr-slots">
+              {Array.from({ length: 8 }, (_, i) => {
+                const sv = seats[i];
+                return sv === undefined ? (
+                  <div key={i} className="dr-slot empty"><div className="dr-av ghost">+</div><b>Waiting…</b></div>
+                ) : (
+                  <div key={i} className={'dr-slot' + (sv === seat ? ' me' : '')}>
+                    <div className="dr-av" style={{ background: AV[sv % 8] }}>{nm(sv)[0].toUpperCase()}{sv === host && <i>👑</i>}</div>
+                    <b>{sv === seat ? 'You' : nm(sv).slice(0, 8)}</b>
+                  </div>);
+              })}
+            </div>
+            <div className="dr-set"><span>🎯 {st.rounds} rounds</span><span>⏱ {st.dsecs}s each</span></div>
+            <div className="dr-cta">
+              {seat === host
+                ? <button className="dr-go" disabled={seats.length < 2} onClick={start}>{seats.length < 2 ? 'Waiting for players…' : '▶ Start game'}</button>
+                : <div className="dr-wait">Waiting for {nm(host)} to start…</div>}
+              <button className="dr-leave" onClick={() => leave(true)}>{seat === host ? '✕ Cancel room' : '✕ Leave room'}</button>
+            </div>
           </>)}
           {over && (<>
             <h2 style={{ margin: '4px 0' }}>🏆 {nm(ranking[0].s)} wins!</h2>
