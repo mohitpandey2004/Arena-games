@@ -96,7 +96,7 @@ export async function rematch(code: string) {
   if (error) throw new Error(error.message);
 }
 export interface LbRow { pos: number; name: string; wins: number; games: number; is_me: boolean; level: number }
-export async function getLeaderboard(game: 'chess' | 'ludo', period: 'week' | 'all'): Promise<LbRow[]> {
+export async function getLeaderboard(game: 'chess' | 'ludo' | 'draw', period: 'week' | 'all'): Promise<LbRow[]> {
   const { data, error } = await supabase.rpc('get_leaderboard', { p_game: game, p_period: period, p_session: getSession() });
   if (error) throw new Error(error.message);
   return (data || []) as LbRow[];
@@ -196,7 +196,7 @@ export interface DrawState {
   phase: 'lobby' | 'choosing' | 'drawing' | 'reveal' | 'over';
   round: number; rounds: number; dsecs: number; order: number[]; idx: number; drawer?: number;
   endsAt?: number; total?: number; hint?: string; wordLen?: number; hintLv?: number;
-  scores: Record<string, number>; solved: number[]; lastWord?: string | null; seq: number;
+  scores: Record<string, number>; solved: number[]; lastWord?: string | null; seq: number; custom?: boolean;
 }
 export interface DrawView { st: DrawState; names: Record<string, string>; status: string; now: number }
 const drpc = async (fn: string, args: Record<string, unknown>) => {
@@ -210,6 +210,7 @@ export const drawStart = async (code: string) => (await drpc('draw_start', { p_c
 export const drawSync = async (code: string) => (await drpc('draw_sync', { p_code: code })) as DrawView | null;
 export const drawTick = async (code: string) => (await drpc('draw_tick', { p_code: code, p_token: getToken() })) as DrawView | null;
 export const drawChoices = async (code: string) => (await drpc('draw_choices', { p_code: code, p_token: getToken() })) as { choices?: string[]; word?: string } | null;
+export const drawPickCustom = async (code: string, word: string) => (await drpc('draw_pick_custom', { p_code: code, p_token: getToken(), p_word: word })) as DrawView;
 export const drawPick = async (code: string, idx: number) => (await drpc('draw_pick', { p_code: code, p_token: getToken(), p_idx: idx })) as DrawView;
 export const drawGuess = async (code: string, text: string) => (await drpc('draw_guess', { p_code: code, p_token: getToken(), p_text: text })) as { ok: boolean; pts?: number; close?: boolean; skip?: boolean };
 export const drawLeave = async (code: string) => { await supabase.rpc('draw_leave', { p_code: code, p_token: getToken() }); };

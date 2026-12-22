@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import InviteSheet from './InviteSheet';
 import { FIRE_ARENA_URL } from './config';
 import {
-  DrawView, drawChoices, drawCreate, drawGuess, drawJoin, drawLeave, drawPick, drawStart, drawSync, drawTick,
+  DrawView, drawChoices, drawCreate, drawPickCustom, drawGuess, drawJoin, drawLeave, drawPick, drawStart, drawSync, drawTick,
   getName, saveDrawRoom, saveName, savedDrawRoom, supabase,
 } from './online';
 import { sfx } from './sound';
@@ -51,6 +51,8 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
   const [size, setSize] = useState(1);
   const [eraser, setEraser] = useState(false);
   const [choices, setChoices] = useState<string[] | null>(null);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const [ownWord, setOwnWord] = useState('');
   const [myWord, setMyWord] = useState<string | null>(null);
   const [floats, setFloats] = useState<{ id: number; e: string; x: number }[]>([]);
   const [, setTick] = useState(0);
@@ -146,7 +148,7 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     const s = v.st, p = prev.current;
     const fresh = !p;
     if (s.phase === 'choosing' && (fresh || p!.phase !== 'choosing' || p!.drawer !== s.drawer || p!.round !== s.round)) {
-      strokes.current = []; redraw(); announced.current = new Set(); roundScores.current = { ...s.scores }; setMyWord(null); setChoices(null);
+      strokes.current = []; redraw(); announced.current = new Set(); roundScores.current = { ...s.scores }; setMyWord(null); setChoices(null); setOwnOpen(false); setOwnWord('');
       if (s.drawer === seat) { sfx.turn(); buzz(60); }
     }
     if (fresh) { announced.current = new Set(s.solved); roundScores.current = { ...s.scores }; if (s.phase === 'drawing' && s.drawer !== seat) needFull(); }
@@ -262,6 +264,13 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     try { await navigator.clipboard.writeText(t + ' — ' + location.origin); flash('Copied!'); } catch { /* ignore */ }
   };
   const start = async () => { try { apply(await drawStart(code!)); } catch (e: any) { flash(e.message || 'Could not start'); } };
+  const pickOwn = async () => {
+    const w = ownWord.trim();
+    if (w.length < 2) { flash('Write at least 2 letters'); return; }
+    if (!/^[\p{L}][\p{L} ]*$/u.test(w) || w.length > 20) { flash('Only letters, max 20'); return; }
+    setChoices(null); setOwnOpen(false);
+    try { apply(await drawPickCustom(code!, w)); } catch (e: any) { flash(e.message || 'Try again'); }
+  };
   const pick = async (i: number) => { setChoices(null); try { apply(await drawPick(code!, i)); } catch (e: any) { flash(e.message || 'Try again'); } };
 
   const submit = async (e?: React.FormEvent) => {
@@ -380,6 +389,7 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
             <h2 style={{ margin: '4px 0' }}>🏆 {nm(ranking[0].s)} wins!</h2>
             <div className="dr-rank">{ranking.map((r, i) => (
               <div key={r.s} className={'rk' + (r.s === seat ? ' me' : '')}><span>{['🥇', '🥈', '🥉'][i] || i + 1}</span><b>{r.s === seat ? 'You' : nm(r.s)}</b><em>{r.pts}</em></div>))}</div>
+            <p className="sub small">🏆 Points are saved to the Draw leaderboard for logged-in players</p>
             {seat === host ? <button className="primary" onClick={start}>🔁 Play again</button> : <p className="sub">Waiting for {nm(host)} to play again…</p>}
             <button className="ghost" onClick={() => leave(true)}>Leave</button>
           </>)}
@@ -392,7 +402,13 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
           {st.phase === 'choosing' && isDrawer && (
             <div className="dr-ov"><p>Choose a word to draw</p>
               {(choices || ['…', '…', '…']).map((w, i) => <button key={i} className="dr-choice" disabled={!choices} onClick={() => pick(i)}>{w}</button>)}
-              <small>Auto-picks in {left}s</small></div>)}
+              {!ownOpen
+                ? <button className="dr-own" disabled={!choices} onClick={() => setOwnOpen(true)}>✏️ Write your own word</button>
+                : (<div className="dr-ownbox">
+                    <input className="inp" autoFocus maxLength={20} value={ownWord} placeholder="e.g. Goa trip" onChange={(e) => setOwnWord(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') pickOwn(); }} />
+                    <button className="primary sm" onClick={pickOwn}>Use</button>
+                  </div>)}
+              <small>{ownOpen ? "Own words don't count for the leaderboard" : `Auto-picks in ${left}s`}</small></div>)}
           {st.phase === 'reveal' && (
             <div className="dr-ov rv"><small>The word was</small><h2>{st.lastWord}</h2>
               {seats.map((s) => ({ s, d: (st.scores[String(s)] || 0) - (roundScores.current[String(s)] || 0) })).filter((x) => x.d > 0).sort((a, b) => b.d - a.d).map((x) => (

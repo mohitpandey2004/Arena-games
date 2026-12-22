@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { LbRow, getLeaderboard } from './online';
 
 export default function Leaderboard({ loggedIn, onLogin }: { loggedIn: boolean; onLogin: () => void }) {
-  const [game, setGame] = useState<'chess' | 'ludo'>('ludo');
+  const [game, setGame] = useState<'chess' | 'ludo' | 'draw'>('ludo');
   const [period, setPeriod] = useState<'week' | 'all'>('week');
   const [rows, setRows] = useState<LbRow[] | null>(null);
   const [err, setErr] = useState(false);
@@ -20,6 +20,7 @@ export default function Leaderboard({ loggedIn, onLogin }: { loggedIn: boolean; 
       <div className="seg">
         <button className={game === 'ludo' ? 'on' : ''} onClick={() => setGame('ludo')}>🎲 Ludo</button>
         <button className={game === 'chess' ? 'on' : ''} onClick={() => setGame('chess')}>♞ Chess</button>
+        <button className={game === 'draw' ? 'on' : ''} onClick={() => setGame('draw')}>🎨 Draw</button>
       </div>
       <div className="seg">
         <button className={period === 'week' ? 'on' : ''} onClick={() => setPeriod('week')}>This week</button>
@@ -33,7 +34,7 @@ export default function Leaderboard({ loggedIn, onLogin }: { loggedIn: boolean; 
           <div key={i} className={'lb-row' + (r.is_me ? ' me' : '') + (r.level >= 30 ? ' lv30' : r.level >= 15 ? ' lv15' : r.level >= 7 ? ' lv7' : '')}>
             <span className="lb-pos">{medal(r.pos)}</span>
             <span className="lb-name">{r.level >= 30 ? '👑 ' : ''}{r.name}{r.is_me ? ' (you)' : ''} <em className="lv">Lv {r.level}</em></span>
-            <span className="lb-w">{r.wins} <small>wins</small></span>
+            <span className="lb-w">{r.wins} <small>{game === 'draw' ? 'pts' : 'wins'}</small></span>
             <span className="lb-g">{r.games} <small>played</small></span>
           </div>))}
       </div>
