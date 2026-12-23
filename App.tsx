@@ -42,6 +42,8 @@ export default function App() {
   const [carromKey, setCarromKey] = useState(0);
   const [drawCode, setDrawCode] = useState('');
   const [drawKey, setDrawKey] = useState(0);
+  const [drawWatch, setDrawWatch] = useState('');
+  const [carromWatch, setCarromWatch] = useState('');
 
   // friend panel
   const [friendOpen, setFriendOpen] = useState(() => !!chessParam);
@@ -404,18 +406,18 @@ export default function App() {
         onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')}
         onSound={() => setSoundState(!sound)}
         onOpen={(g) => { if (g === 'ludo') setLudoCode(''); if (g === 'carrom') setCarromCode(''); if (g === 'draw') setDrawCode(''); setView(g); }}
-        onWatch={(g, code) => { if (g === 'ludo') setLudoWatch(code); else setWatchChess(code); setView(g); }}
+        onWatch={(g, code) => { if (g === 'carrom') { setCarromWatch(code); setCarromCode(''); setCarromKey((k) => k + 1); } else if (g === 'draw') { setDrawWatch(code); setDrawCode(''); setDrawKey((k) => k + 1); } else if (g === 'ludo') setLudoWatch(code); else setWatchChess(code); setView(g); }}
         onJoinCode={(g, code) => { if (g === 'draw') { setDrawCode(code); setDrawKey((k) => k + 1); } else if (g === 'carrom') { setCarromCode(code); setCarromKey((k) => k + 1); } else if (g === 'ludo') setLudoCode(code); else { setJoinCode(code); setFriendOpen(true); } setView(g); }}
       />
     );
   }
 
   if (view === 'draw') {
-    return <Draw key={drawKey} initialCode={drawCode || undefined} onBack={() => { setDrawCode(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
+    return <Draw key={drawKey} initialCode={drawCode || undefined} watchCode={drawWatch || undefined} onBack={() => { setDrawCode(''); setDrawWatch(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (view === 'carrom') {
-    return <Carrom key={carromKey} initialCode={carromCode || undefined} quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setCarromCode(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
+    return <Carrom key={carromKey} initialCode={carromCode || undefined} watchCode={carromWatch || undefined} quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setCarromCode(''); setCarromWatch(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
 
   if (view === 'ludo') {

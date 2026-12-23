@@ -7,7 +7,7 @@ import {
 } from './online';
 import { sfx } from './sound';
 
-interface Props { onBack: () => void; sound: boolean; onSound: () => void; initialCode?: string }
+interface Props { onBack: () => void; sound: boolean; onSound: () => void; initialCode?: string; watchCode?: string }
 interface Stroke { id: string; c: string; w: number; p: number[] }
 interface Msg { id: number; kind: 'chat' | 'ok' | 'sys' | 'close'; name?: string; text: string }
 
@@ -31,7 +31,8 @@ function paint(ctx: CanvasRenderingContext2D, s: Stroke, from = 0) {
   ctx.stroke();
 }
 
-export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
+export default function Draw({ onBack, sound, onSound, initialCode, watchCode }: Props) {
+  const [spec, setSpec] = useState(!!watchCode);
   const [name, setName] = useState(getName());
   const [joinCode, setJoinCode] = useState((initialCode || '').toUpperCase());
   const [code, setCode] = useState<string | null>(null);
@@ -199,6 +200,7 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
   useEffect(() => {
     if (!code) return;
     const iv = setInterval(async () => {
+      if (spec) return;
       const cv0 = vRef.current; if (!cv0) return; const s = cv0.st;
       if (s.phase === 'lobby' || s.phase === 'over' || !s.endsAt) return;
       const rem = s.endsAt - (Date.now() + offset.current);
@@ -242,7 +244,13 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     const c = (c0 || joinCode).trim(); if (c.length < 4) { flash('Enter the room code'); return; }
     setBusy(true); try { const r = await drawJoin(c, myName()); enter(r.code, r.seat); } catch (e: any) { flash(e.message || 'Could not join'); } setBusy(false);
   };
-  useEffect(() => { if (initialCode) doJoin(initialCode); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const doWatch = async (c: string) => {
+    setBusy(true);
+    try { const sv = await drawSync(c.toUpperCase()); if (!sv) throw new Error('Room not found'); if (sv.status === 'finished') throw new Error('That game has ended'); setSpec(true); enter(c.toUpperCase(), -1); saveDrawRoom(null); setSaved(null); }
+    catch (e: any) { flash(e.message || 'Could not watch'); setTimeout(onBack, 1200); }
+    setBusy(false);
+  };
+  useEffect(() => { if (watchCode) doWatch(watchCode); else if (initialCode) doJoin(initialCode); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const resume = async () => {
     if (!saved) return; setBusy(true);
     try { const r = await drawJoin(saved, getName() || 'Player'); const sv = await drawSync(r.code); if (!sv || sv.st.phase === 'over' && sv.status === 'finished') throw new Error('That game has ended'); enter(r.code, r.seat); }
@@ -251,8 +259,9 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
   };
   const leave = (forget: boolean) => {
     const c = codeRef.current;
-    if (forget && c) { drawLeave(c); saveDrawRoom(null); setSaved(null); }
+    if (forget && c && !spec) { drawLeave(c); saveDrawRoom(null); setSaved(null); }
     setCode(null); setV(null); vRef.current = null; prev.current = null; setMsgs([]);
+    if (spec) onBack();
   };
   const backRef = useRef<() => void>(() => {}); backRef.current = () => leave(false);
   useEffect(() => {
@@ -445,6 +454,7 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
         <div ref={chatEnd} />
       </div>
       {picker && <div className="dr-pick">{PICKER.map((e) => <button key={e} onClick={() => setText((t) => (t + e).slice(0, 60))}>{e}</button>)}</div>}
+      {spec ? <div className="dr-spec">👁 You are watching — guessing is off</div> : <>
       <form className="dr-in" onSubmit={submit}>
         <button type="button" className="dr-emo" onClick={() => setPicker(!picker)}>😀</button>
         <input className="inp" value={text} maxLength={60} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send"
@@ -454,7 +464,8 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
       </form>
       <div className="dr-react">{REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}
         {!lobby && <button className="dr-lv" onClick={() => { if (window.confirm('Leave this game? The others will keep playing.')) leave(true); }}>🚪 Leave</button>}
-      </div>
+      </div></>}
+      {spec && <button className="dr-leave" onClick={() => leave(true)}>✕ Stop watching</button>}
 
       {inviteOpen && <InviteSheet game="draw" code={code} onClose={() => setInviteOpen(false)} />}
       {help && <Help onClose={() => setHelp(false)} />}
