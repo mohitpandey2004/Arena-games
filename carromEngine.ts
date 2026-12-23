@@ -131,6 +131,7 @@ export function resolve(g: GState, side: Side, aliveBefore: Set<number>, striker
 
   // coins pocketed count for the player who shot (queen handled below)
   // only your own coins score; an opponent's coin pocketed by mistake goes back to the centre
+  const hadOwn = g.pocketedBy[side].length > 0;   // queen rule: need one of your own coins pocketed BEFORE this shot
   own.forEach((c) => g.pocketedBy[side].push(c.id));
   opp.forEach((c) => putBack(g, c));
   if (opp.length) msg = 'Wrong coin — returned to centre';
@@ -147,7 +148,8 @@ export function resolve(g: GState, side: Side, aliveBefore: Set<number>, striker
     if (pool.length) { const c = pool[pool.length - 1]; g.pocketedBy[side] = g.pocketedBy[side].filter((id) => id !== c.id); putBack(g, c); }
     if (queenPotted) { const q = g.coins.find((c) => c.kind === 'Q')!; putBack(g, q); g.queen = 'board'; g.queenPendingFor = null; }
   } else if (queenPotted && g.queen === 'board') {
-    if (own.length > 0 || ownLeft(g, side) === 0) { g.queen = side; msg = 'Queen secured +3'; extra = true; }
+    if (!hadOwn) { const q = g.coins.find((c) => c.kind === 'Q')!; putBack(g, q); msg = 'Queen needs one of your coins first — back to centre'; }
+    else    if (own.length > 0 || ownLeft(g, side) === 0) { g.queen = side; msg = 'Queen secured +3'; extra = true; }
     else { g.queen = 'pending'; g.queenPendingFor = side; msg = 'Queen pocketed — cover it now!'; extra = true; }
   }
   if (!foul) {

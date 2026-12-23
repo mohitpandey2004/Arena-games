@@ -6,7 +6,7 @@ import { BASE_Y, GState, Level, Side, chooseShot, makeStriker, newGame, ownLeft,
 import { Room, carromCommit, carromCreate, carromJoin, carromLeave, carromRematch, carromSkip, fetchRoom, getName, saveCarromRoom, saveName, savedCarromRoom, supabase } from './online';
 import { sfx } from './sound';
 
-interface Props { quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; sound: boolean; onSound: () => void; initialCode?: string }
+interface Props { quality: 'high' | 'medium' | 'low'; onQuality: () => void; onBack: () => void; sound: boolean; onSound: () => void; initialCode?: string; watchCode?: string }
 
 const MAXPULL = 4.5;
 const SLIDE = 2.75;
@@ -21,7 +21,8 @@ const other = (s: Side): Side => (s === 'W' ? 'B' : 'W');
 interface Info { m: string; f: boolean; e: boolean; p: number; s: Side }
 interface WState { seq: number; turn: number; winner: number | null; g?: any; shot?: { x: number; ang: number; power: number; seat: number }; info?: Info; fresh?: boolean; skipped?: boolean; left?: number }
 
-export default function Carrom({ quality, onQuality, onBack, sound, onSound, initialCode }: Props) {
+export default function Carrom({ quality, onQuality, onBack, sound, onSound, initialCode, watchCode }: Props) {
+  const specRef = useRef(false);
   const [screen, setScreen] = useState<'menu' | 'game'>('menu');
   const [tab, setTab] = useState<'cpu' | 'friends'>(initialCode ? 'friends' : 'cpu');
   const [level, setLevel] = useState<Level>(() => (ls('ag_clevel', 'medium') as Level));
@@ -94,12 +95,13 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   };
 
   const busyRef = useRef(false); busyRef.current = busy;
-  const humanTurn = () => g.current.turn === mySide() && !g.current.winner && !ctl.running && !busyRef.current && !animating.current && !ctl.cam.multi;
+  const humanTurn = () => !specRef.current && g.current.turn === mySide() && !g.current.winner && !ctl.running && !busyRef.current && !animating.current && !ctl.cam.multi;
   const slideX = (v = slide) => v * SLIDE * (mySide() === 'B' ? -1 : 1);
 
   const placeStriker = (side: Side, x: number) => {
     const s = striker.current;
     s.alive = true; s.vx = s.vy = 0; s.x = x; s.y = side === 'W' ? BASE_Y : -BASE_Y;
+    sfx.place();
   };
   const slideStriker = (to: number, ms: number, done: () => void) => {
     const s = striker.current, from = s.x, t0 = performance.now();
@@ -124,7 +126,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   // ---- online: wait for the other player; skip their turn if they are away ----
   const armSkip = () => {
     clearTimeout(skipTimer.current);
-    if (modeRef.current !== 'online' || g.current.winner) return;
+    if (modeRef.current !== 'online' || g.current.winner || specRef.current) return;
     const sq = seqRef.current;
     skipTimer.current = window.setTimeout(async () => {
       if (!mounted.current || seqRef.current !== sq || g.current.turn === mySide() || !codeRef.current) return;
@@ -137,6 +139,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
     if (gs.winner) { setBusy(false); force((n) => n + 1); return; }
     const me = mySide();
     if (modeRef.current === 'online') {
+      if (specRef.current) { placeStriker(gs.turn, 0); setBusy(true); setMsg('👁 Watching'); force((n) => n + 1); processLatest(); return; }
       if (gs.turn === me) { placeStriker(me, slideX()); setBusy(false); setMsg('Your turn — pull back and release'); clearTimeout(skipTimer.current); }
       else { placeStriker(gs.turn, 0); setBusy(true); setMsg(`${oppLabel()}'s turn…`); armSkip(); }
       force((n) => n + 1); processLatest(); return;
@@ -210,7 +213,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
     const p = startPt.current; if (!p || !humanTurn()) return;
     const dx = p.x - x, dz = p.z - z, len = Math.hypot(dx, dz);
     if (len < 0.25) { ctl.aim.on = false; return; }
-    ctl.aim.ang = Math.atan2(dz, dx); ctl.aim.power = Math.min(1, len / MAXPULL); ctl.aim.on = true;
+    ctl.aim.ang = Math.atan2(dz, dx); { const np = Math.min(1, len / MAXPULL); if (Math.floor(np * 14) !== Math.floor(ctl.aim.power * 14)) sfx.aimTick(np); ctl.aim.power = np; } ctl.aim.on = true;
     };
   ctl.onUp = () => {
     const p = startPt.current; startPt.current = null;
@@ -298,6 +301,23 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
     roomRef.current = r; setRoom(r); setRoomCode(code); codeRef.current = code; saveCarromRoom(code); setSaved(code); setWait(r.status === 'waiting');
     setNonce((n) => n + 1); setScreen('game'); sfx.pop();
   };
+  const enterWatch = async (code: string) => {
+    try {
+      const r = await fetchRoom(code.toUpperCase());
+      if (!r) throw new Error('Room not found');
+      if (r.status === 'finished') throw new Error('That game has ended');
+      specRef.current = true;
+      modeRef.current = 'online'; seatRef.current = -1; setMode('online'); setSeat(-1);
+      resetBoard();
+      const st = r.state as unknown as WState | null;
+      if (st?.g) unpackG(g.current, st.g);
+      if (st) { g.current.turn = st.turn === 0 ? 'W' : 'B'; g.current.winner = st.winner == null ? null : st.winner === 0 ? 'W' : 'B'; seqRef.current = st.seq; latest.current = st; }
+      startedRef.current = r.status !== 'waiting';
+      roomRef.current = r; setRoom(r); setRoomCode(r.code); codeRef.current = r.code; setWait(r.status === 'waiting');
+      setNonce((n) => n + 1); setScreen('game');
+    } catch (e: any) { flash(e.message || 'Could not watch'); setTimeout(onBack, 1200); }
+  };
+  useEffect(() => { if (watchCode) enterWatch(watchCode); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const doCreate = async () => {
     const n = myName(); saveName(n); setName(n); setBusy(true);
     try { const r = await carromCreate(n); await enter(r.code, r.seat); } catch (e: any) { flash(e.message || 'Could not create room'); }
@@ -311,7 +331,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
     try { const r = await carromJoin(c, n); await enter(r.code, r.seat); } catch (e: any) { flash(e.message || 'Could not join'); }
     setBusy(false);
   };
-  useEffect(() => { if (initialCode) doJoin(initialCode); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (initialCode && !watchCode) doJoin(initialCode); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const resume = async () => {
     if (!saved) return; setBusy(true);
     try {
@@ -323,6 +343,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
   };
   const leaveOnline = (forfeit: boolean) => {
     const c = codeRef.current;
+    if (specRef.current) { clearTimeout(skipTimer.current); ctl.running = false; specRef.current = false; onBack(); return; }
     if (forfeit && c) { carromLeave(c); saveCarromRoom(null); setSaved(null); }
     clearTimeout(skipTimer.current); ctl.running = false;
     modeRef.current = 'cpu'; setMode('cpu'); setRoom(null); setRoomCode(null); setWait(false); setScreen('menu'); setMenuOpen(false);
@@ -427,7 +448,7 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
       <CarromScene key="scene" menu={false} ctl={ctl} shadows={quality !== 'low'} sparkles={quality === 'high'} quality={quality} />
       <div className="ctop">
         <div className={'pcard' + (gs.turn === me && !gs.winner ? ' on' : '')}>
-          <div className="av you">😎</div><b>{online ? (getName() || 'You') : 'You'}</b>
+          <div className="av you">😎</div><b>{specRef.current ? (room?.names?.['0'] || 'Player 1') : online ? (getName() || 'You') : 'You'}</b>
           <div className="cn"><span>{ownLeft(gs, me)}</span><i className={me === 'W' ? 'cw' : 'cb'} /></div><small>{mine} pt</small>
         </div>
         <div className="cmid"><div className="pile">🪙</div><div className={'qs' + (gs.queen === 'pending' ? ' hot' : '')}>👑 {qTxt}</div></div>
@@ -464,9 +485,9 @@ export default function Carrom({ quality, onQuality, onBack, sound, onSound, ini
           {!online && <button className="ghost" onClick={() => { setMenuOpen(false); begin(); }}>🔁 New game</button>}
           {online && roomCode && <button className="ghost" onClick={() => { setMenuOpen(false); setInviteOpen(true); }}>👥 Invite a friend · {roomCode}</button>}
           {online
-            ? <button className="ghost" onClick={() => leaveOnline(false)}>Game menu (keep playing later)</button>
+            ? <button className="ghost" onClick={() => leaveOnline(false)}>{specRef.current ? '✕ Stop watching' : 'Game menu (keep playing later)'}</button>
             : <button className="ghost" onClick={() => { setMenuOpen(false); setScreen('menu'); }}>Game menu</button>}
-          {online && <button className="ghost danger" onClick={() => { if (confirm('Leave for good? Your friend wins.')) leaveOnline(true); }}>🚪 Leave game</button>}
+          {online && !specRef.current && <button className="ghost danger" onClick={() => { if (confirm('Leave for good? Your friend wins.')) leaveOnline(true); }}>🚪 Leave game</button>}
           <button className="ghost" onClick={onBack}>← All games</button>
           <a className="ghost" style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }} href={FIRE_ARENA_URL}>← Fire Arena</a>
         </div></div>
