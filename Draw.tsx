@@ -148,7 +148,7 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     const s = v.st, p = prev.current;
     const fresh = !p;
     if (s.phase === 'choosing' && (fresh || p!.phase !== 'choosing' || p!.drawer !== s.drawer || p!.round !== s.round)) {
-      strokes.current = []; redraw(); announced.current = new Set(); roundScores.current = { ...s.scores }; setMyWord(null); setChoices(null); setOwnOpen(false); setOwnWord('');
+      strokes.current = []; redraw(); announced.current = new Set(); roundScores.current = { ...s.scores }; setMyWord(null); setChoices(null); setOwnOpen(false); setOwnWord(''); setText('');
       if (s.drawer === seat) { sfx.turn(); buzz(60); }
     }
     if (fresh) { announced.current = new Set(s.solved); roundScores.current = { ...s.scores }; if (s.phase === 'drawing' && s.drawer !== seat) needFull(); }
@@ -178,7 +178,11 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     c.on('broadcast', { event: 'clear' }, () => { strokes.current = []; redraw(); });
     c.on('broadcast', { event: 'need' }, () => { if (canDrawRef.current) send('full', { strokes: strokes.current }); });
     c.on('broadcast', { event: 'full' }, ({ payload }: any) => { if (!canDrawRef.current) { strokes.current = payload.strokes || []; redraw(); } });
-    c.on('broadcast', { event: 'chat' }, ({ payload }: any) => { addMsg({ kind: 'chat', name: nm(payload.s), text: String(payload.t).slice(0, 120) }); sfx.emoji(); });
+    c.on('broadcast', { event: 'chat' }, ({ payload }: any) => {
+      if (!payload || payload.s === seatRef.current) return;   // never show my own message twice
+      const who = (vRef.current?.names || {})[String(payload.s)] || 'Player';
+      addMsg({ kind: 'chat', name: who, text: String(payload.t).slice(0, 120) }); sfx.emoji();
+    });
     c.on('broadcast', { event: 'emo' }, ({ payload }: any) => float(payload.e));
     c.subscribe((status: string) => { if (status === 'SUBSCRIBED') send('need', {}); });
     ch.current = c;
@@ -280,7 +284,13 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
     if (guessing) {
       try {
         const r = await drawGuess(code, t);
-        if (r.ok) { return; } // green message + points come from the game state
+        if (r.ok) {   // show the green tick at once, don't wait for the next sync
+          announced.current.add(seat);
+          addMsg({ kind: 'ok', text: `✓ Correct! +${r.pts ?? 0} points` });
+          sfx.home(); buzz([40, 40, 80]);
+          drawSync(code).then(apply).catch(() => {});
+          return;
+        }
         if (r.close) addMsg({ kind: 'close', text: `“${t}” is very close!` });
         else addMsg({ kind: 'chat', name: 'You', text: t });
         if (!r.skip) send('chat', { s: seat, t });
@@ -435,16 +445,16 @@ export default function Draw({ onBack, sound, onSound, initialCode }: Props) {
         <div ref={chatEnd} />
       </div>
       {picker && <div className="dr-pick">{PICKER.map((e) => <button key={e} onClick={() => setText((t) => (t + e).slice(0, 60))}>{e}</button>)}</div>}
-      <div className="dr-react">{REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}
-        {!lobby && <button className="dr-lv" onClick={() => { if (window.confirm('Leave this game? The others will keep playing.')) leave(true); }}>🚪 Leave</button>}
-      </div>
       <form className="dr-in" onSubmit={submit}>
         <button type="button" className="dr-emo" onClick={() => setPicker(!picker)}>😀</button>
-        <input className="inp" value={text} maxLength={60} autoComplete="off"
+        <input className="inp" value={text} maxLength={60} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send"
           placeholder={isDrawer && st.phase === 'drawing' ? "You're drawing…" : iSolved && st.phase === 'drawing' ? 'You got it! ✓' : st.phase === 'drawing' ? 'Type your guess…' : 'Say something…'}
           onChange={(e) => setText(e.target.value)} />
         <button className="primary sm" type="submit">Send</button>
       </form>
+      <div className="dr-react">{REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}
+        {!lobby && <button className="dr-lv" onClick={() => { if (window.confirm('Leave this game? The others will keep playing.')) leave(true); }}>🚪 Leave</button>}
+      </div>
 
       {inviteOpen && <InviteSheet game="draw" code={code} onClose={() => setInviteOpen(false)} />}
       {help && <Help onClose={() => setHelp(false)} />}
