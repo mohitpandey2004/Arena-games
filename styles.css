@@ -522,3 +522,45 @@ h1 span{color:#ff7a1a;text-shadow:0 0 18px rgba(255,106,0,.8)}
 @media (max-width:340px){
   .hub-top .ghost,.hub-top button{font-size:12px;padding:6px 9px}
 }
+
+.dr-spec{text-align:center;font-weight:700;font-size:13px;color:#b9c8ff;background:rgba(106,140,255,.12);border:1px solid #6a8cff55;border-radius:12px;padding:10px;margin:6px 10px}
+
+/* ===== Draw & Guess: premium + scroll + voice ===== */
+.app.draw.in{overscroll-behavior:contain;scrollbar-width:none}
+.app.draw.in::-webkit-scrollbar{display:none}
+.dr-pickscreen{position:fixed;inset:0;z-index:30;display:flex;align-items:safe center;justify-content:center;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% 0%,rgba(110,50,200,.92),rgba(14,6,34,.97) 70%);backdrop-filter:blur(8px);animation:drin .25s ease-out}
+@keyframes drin{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+.dr-pcard{width:100%;max-width:400px;margin:auto;display:flex;flex-direction:column;gap:12px;padding:18px 18px 16px;border-radius:28px;background:linear-gradient(160deg,rgba(255,255,255,.17),rgba(255,255,255,.05));border:1.5px solid rgba(255,210,58,.55);box-shadow:0 20px 60px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.25);text-align:center}
+.dr-ptop{display:flex;justify-content:space-between;align-items:center}
+.dr-ptop small{letter-spacing:3px;font-weight:800;opacity:.75;font-size:11px}
+.dr-ptimer{min-width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#2a1250;background:linear-gradient(#ffd23a,#ff8a1a);box-shadow:0 0 16px rgba(255,170,40,.6)}
+.dr-ptimer.low{background:#ff3b3b;color:#fff;animation:drp .6s infinite alternate}
+.dr-pcard h3{margin:0;font-size:22px;font-weight:900;background:linear-gradient(#fff,#ffd9ec);-webkit-background-clip:text;background-clip:text;color:transparent}
+.dr-pcard .dr-choice{width:100%;display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;border:1.5px solid rgba(255,210,58,.8);background:linear-gradient(135deg,#ff8fb8,#ec407a 60%,#c2185b);box-shadow:0 6px 18px rgba(236,64,122,.4),inset 0 1px 0 rgba(255,255,255,.4);transition:transform .12s}
+.dr-pcard .dr-choice:active{transform:scale(.97)}
+.dr-pcard .dr-choice em{flex:none;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.28);font-style:normal;font-size:15px;display:flex;align-items:center;justify-content:center}
+.dr-pcard .dr-choice span{flex:1;text-align:center;padding-right:30px;overflow-wrap:anywhere}
+.dr-pcard .dr-own,.dr-pcard .dr-ownbox{width:100%}
+.dr-pnote{opacity:.7;font-size:12px}
+.dr-ov.wt{gap:8px}.dr-spin{font-size:54px;animation:drbob 1.1s ease-in-out infinite alternate}
+@keyframes drbob{from{transform:translateY(0) rotate(-8deg)}to{transform:translateY(-8px) rotate(8deg)}}
+/* players */
+.dr-p{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:0 3px 10px rgba(0,0,0,.25)}
+.dr-p.speak{border-color:#35d07f;box-shadow:0 0 14px rgba(53,208,127,.7)}
+.dr-av .dr-vm{position:absolute;left:-5px;bottom:-5px;right:auto;top:auto;font-size:9px;background:#1d9b5b;border-radius:50%;width:15px;height:15px;display:flex;align-items:center;justify-content:center}
+/* board + chat + bar */
+.dr-boardwrap{box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.12)}
+.dr-chat{background:linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,.22));border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 2px 8px rgba(0,0,0,.3)}
+.dr-in .inp{border-radius:14px}
+.dr-react{align-items:center;gap:7px}
+.dr-react button{background:linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.14);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.dr-react .dr-vb{position:relative;width:44px;height:40px;padding:0;font-size:20px;border-radius:50%}
+.dr-react .dr-vb.live{background:#1d9b5b;border-color:#35d07f;box-shadow:0 0 14px rgba(53,208,127,.7)}
+.dr-react .dr-vb.live2{background:#16467a;border-color:#4ea1ff}
+.dr-react .dr-vb.off{background:#7a2a2a}
+.dr-react .dr-vb.off::after{content:'';position:absolute;left:10px;right:10px;top:50%;height:3px;background:#fff;transform:rotate(-45deg);border-radius:2px}
+.dr-card,.dr-go{box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.dr-lobby,.dr-rank{touch-action:pan-y}
+.vsub{margin:0;opacity:.75;font-size:13px}
+.app.draw .vsheet-bg{z-index:60}
+.app.draw .vsheet-bg{position:fixed}
