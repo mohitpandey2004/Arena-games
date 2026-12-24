@@ -41,10 +41,51 @@ function noise(dur: number, vol: number, delay = 0, hp = 1500, lp = 6000) {
   g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   src.connect(f1); f1.connect(f2); f2.connect(g); g.connect(master || a.destination); src.start(t);
 }
+
+function fnoise(dur: number, vol: number, delay: number, type: BiquadFilterType, freq: number, q = 1) {
+  if (!enabled) return;
+  const a = ac(); if (!a) return;
+  const n = Math.max(8, Math.floor(a.sampleRate * dur));
+  const buf = a.createBuffer(1, n, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = a.createGain(); const t = a.currentTime + delay;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f); f.connect(g); g.connect(master || a.destination); src.start(t);
+}
+function drop(from: number, to: number, dur: number, vol: number, type: OscillatorType, delay = 0) {
+  if (!enabled) return;
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + delay;
+  const o = a.createOscillator(); const g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, to), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.6);
+  o.connect(g); g.connect(master || a.destination); o.start(t); o.stop(t + dur * 1.6 + 0.02);
+}
+
+// decaying-noise burst with an instant attack (decay is baked into the samples, so there is no tonal ramp at all)
+function cnoise(dur: number, tau: number, vol: number, delay: number, chain: Array<[BiquadFilterType, number, number]>) {
+  if (!enabled) return;
+  const a = ac(); if (!a) return;
+  const n = Math.max(8, Math.floor(a.sampleRate * dur));
+  const buf = a.createBuffer(1, n, a.sampleRate); const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (a.sampleRate * tau));
+  const src = a.createBufferSource(); src.buffer = buf;
+  let node: AudioNode = src;
+  for (const [type, f, q] of chain) { const bq = a.createBiquadFilter(); bq.type = type; bq.frequency.value = f; bq.Q.value = q; node.connect(bq); node = bq; }
+  const g = a.createGain(); g.gain.value = vol; node.connect(g); g.connect(master || a.destination); src.start(a.currentTime + delay);
+}
+// broadband "tak": measured from the reference game — flat 300Hz-8kHz, 3-5ms long, no pitch
+function tak(vol: number, delay = 0, r = 1) {
+  cnoise(0.02, 0.001, vol, delay, [['highpass', 350 * r, 0.7], ['lowpass', 6000 * r, 0.7]]);
+  cnoise(0.03, 0.0025, vol * 1.4, delay, [['bandpass', 1300 * r, 0.8]]);
+}
 let slideNode: { g: GainNode; bp: BiquadFilterNode } | null = null;
 function slideStop() { if (slideNode && ctx) slideNode.g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); }
 let stepN = 0, lastStep = 0;
-let lastTick = 0, lastChit = 0, lastWall = 0, lastPocket = 0;
+let lastAim = 0, lastTick = 0, lastChit = 0, lastWall = 0, lastPocket = 0;
 export const sfx = {
   // ---- Ludo ----
   diceRoll: () => { for (let i = 0; i < 9; i++) noise(0.05, 0.35, i * 0.085 + Math.random() * 0.02, 1800 + Math.random() * 1500, 7000); },
@@ -70,24 +111,27 @@ export const sfx = {
   emoji: () => { tone(700, 0.07, 'sine', 0.15, 0, 300); },
   // ---- Carrom: short, crisp "tak" clicks like the reference game (no hiss, no rumble) ----
   chit: (v: number) => {
-    const now = performance.now(); if (now - lastChit < 40) return; lastChit = now;
-    const k = Math.min(1, v / 14), r = 0.93 + Math.random() * 0.14;
-    noise(0.014, 0.07 + k * 0.2, 0, 2600, 9500);
-    tone(3900 * r, 0.022, 'sine', 0.03 + k * 0.1);
-    tone(1250 * r, 0.035, 'triangle', 0.025 + k * 0.07);
+    const now = performance.now(); if (now - lastChit < 25) return; lastChit = now;
+    const k = Math.min(1, v / 14), r = 0.88 + Math.random() * 0.24;
+    tak(0.12 + k * 0.5, 0, r);
+    if (k > 0.55) tak(0.05 + k * 0.12, 0.004 + Math.random() * 0.004, r * 1.1);   // hard hits "double click"
   },
   cwall: (v: number) => {
-    const now = performance.now(); if (now - lastWall < 70) return; lastWall = now;
-    const k = Math.min(1, v / 14);
-    noise(0.02, 0.05 + k * 0.13, 0, 700, 3200); tone(950, 0.04, 'sine', 0.04 + k * 0.09, 0, -300);
+    const now = performance.now(); if (now - lastWall < 60) return; lastWall = now;
+    const k = Math.min(1, v / 14), r = 0.92 + Math.random() * 0.16;
+    cnoise(0.05, 0.005, 0.25 + k * 0.5, 0, [['bandpass', 900 * r, 0.6]]);                  // wooden "tok"
+    cnoise(0.02, 0.0017, 0.1 + k * 0.2, 0, [['highpass', 1500, 0.7]]);
   },
   cpocket: () => {
     const now = performance.now(); if (now - lastPocket < 100) return; lastPocket = now;
-    tone(330, 0.13, 'sine', 0.17, 0, -170); noise(0.022, 0.09, 0, 1500, 6000); tone(1250, 0.12, 'sine', 0.035, 0.05);
+    cnoise(0.05, 0.006, 0.3, 0, [['bandpass', 650, 0.6]]);                                  // soft rim knock
+    for (let i = 0; i < 3; i++) cnoise(0.02, 0.003, 0.07 + Math.random() * 0.06, 0.05 + i * (0.03 + Math.random() * 0.035), [['bandpass', 1000 + Math.random() * 500, 0.7]]);   // coin settling in the net
   },
+  place: () => { cnoise(0.03, 0.007, 0.35, 0, [['lowpass', 220, 0.7]]); cnoise(0.012, 0.0015, 0.06, 0, [['bandpass', 1500, 0.8]]); },
+  aimTick: (p: number) => { const now = performance.now(); if (now - lastAim < 35) return; lastAim = now; cnoise(0.006, 0.0012, 0.05 + p * 0.06, 0, [['highpass', 3000, 0.7]]); },
   slide: (_speed: number) => { slideStop(); },
   slideStop: () => slideStop(),
-  cshoot: (p: number) => { noise(0.018, 0.12 + p * 0.12, 0, 1800, 9000); tone(1500, 0.03, 'sine', 0.07 + p * 0.06); tone(300, 0.05, 'sine', 0.08 + p * 0.05, 0, -100); },
+  cshoot: (p: number) => { noise(0.16, 0.06 + p * 0.12, 0, 700, 5200); noise(0.018, 0.12 + p * 0.12, 0, 1800, 9000); tone(1500, 0.03, 'sine', 0.07 + p * 0.06); tone(300, 0.05, 'sine', 0.08 + p * 0.05, 0, -100); },
   // ---- shared / chess ----
   move: () => { tone(220, 0.09, 'triangle', 0.25, 0, -60); },
   capture: () => { tone(150, 0.16, 'sawtooth', 0.22, 0, -90); tone(90, 0.2, 'square', 0.12, 0.02); },
