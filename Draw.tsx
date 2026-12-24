@@ -6,6 +6,7 @@ import {
   getName, saveDrawRoom, saveName, savedDrawRoom, supabase,
 } from './online';
 import { sfx } from './sound';
+import { useComms } from './comms';
 
 interface Props { onBack: () => void; sound: boolean; onSound: () => void; initialCode?: string; watchCode?: string }
 interface Stroke { id: string; c: string; w: number; p: number[] }
@@ -57,6 +58,8 @@ export default function Draw({ onBack, sound, onSound, initialCode, watchCode }:
   const [myWord, setMyWord] = useState<string | null>(null);
   const [floats, setFloats] = useState<{ id: number; e: string; x: number }[]>([]);
   const [, setTick] = useState(0);
+  const [voiceSheet, setVoiceSheet] = useState(false);
+  const comms = useComms(code && !spec ? code : null, seat, name.trim() || getName() || 'Player', true);
 
   const cv = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
@@ -259,6 +262,8 @@ export default function Draw({ onBack, sound, onSound, initialCode, watchCode }:
   };
   const leave = (forget: boolean) => {
     const c = codeRef.current;
+    if (comms.voiceOn) comms.stopVoice();
+    setVoiceSheet(false);
     if (forget && c && !spec) { drawLeave(c); saveDrawRoom(null); setSaved(null); }
     setCode(null); setV(null); vRef.current = null; prev.current = null; setMsgs([]);
     if (spec) onBack();
@@ -366,8 +371,8 @@ export default function Draw({ onBack, sound, onSound, initialCode, watchCode }:
 
       <div className="dr-players" style={lobby ? { display: 'none' } : undefined}>
         {seats.map((s) => (
-          <div key={s} className={'dr-p' + (s === st.drawer && !lobby && !over ? ' dw' : '') + (st.solved.includes(s) ? ' ok' : '') + (s === seat ? ' me' : '')}>
-            <div className="dr-av" style={{ background: AV[s % 8] }}>{nm(s)[0].toUpperCase()}{s === st.drawer && !lobby && !over && <i>✏️</i>}{st.solved.includes(s) && <i>✓</i>}</div>
+          <div key={s} className={'dr-p' + (comms.speaking.includes(s) ? ' speak' : '') + (s === st.drawer && !lobby && !over ? ' dw' : '') + (st.solved.includes(s) ? ' ok' : '') + (s === seat ? ' me' : '')}>
+            <div className="dr-av" style={{ background: AV[s % 8] }}>{nm(s)[0].toUpperCase()}{s === st.drawer && !lobby && !over && <i>✏️</i>}{st.solved.includes(s) && <i>✓</i>}{(comms.voiceSeats.includes(s) || (s === seat && comms.voiceOn)) && <em className="dr-vm">🎙</em>}</div>
             <b>{s === seat ? 'You' : nm(s).slice(0, 8)}</b><small>{st.scores[String(s)] || 0}</small>
           </div>))}
       </div>
@@ -418,16 +423,7 @@ export default function Draw({ onBack, sound, onSound, initialCode, watchCode }:
           <canvas ref={cv} width={CV} height={CV} className={'dr-cv' + (canDraw ? ' can' : '')}
             onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
           {floats.map((f) => <div key={f.id} className="dr-fl" style={{ left: f.x + '%' }}>{f.e}</div>)}
-          {st.phase === 'choosing' && isDrawer && (
-            <div className="dr-ov"><p>Choose a word to draw</p>
-              {(choices || ['…', '…', '…']).map((w, i) => <button key={i} className="dr-choice" disabled={!choices} onClick={() => pick(i)}>{w}</button>)}
-              {!ownOpen
-                ? <button className="dr-own" disabled={!choices} onClick={() => setOwnOpen(true)}>✏️ Write your own word</button>
-                : (<div className="dr-ownbox">
-                    <input className="inp" autoFocus maxLength={20} value={ownWord} placeholder="e.g. Goa trip" onChange={(e) => setOwnWord(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') pickOwn(); }} />
-                    <button className="primary sm" onClick={pickOwn}>Use</button>
-                  </div>)}
-              <small>{ownOpen ? "Own words don't count for the leaderboard" : `Auto-picks in ${left}s`}</small></div>)}
+          {st.phase === 'choosing' && !isDrawer && <div className="dr-ov wt"><div className="dr-spin">🎨</div><p>{nm(st.drawer!)} is choosing a word…</p></div>}
           {st.phase === 'reveal' && (
             <div className="dr-ov rv"><small>The word was</small><h2>{st.lastWord}</h2>
               {seats.map((s) => ({ s, d: (st.scores[String(s)] || 0) - (roundScores.current[String(s)] || 0) })).filter((x) => x.d > 0).sort((a, b) => b.d - a.d).map((x) => (
@@ -435,6 +431,22 @@ export default function Draw({ onBack, sound, onSound, initialCode, watchCode }:
               {st.solved.length === 0 && <p>Nobody guessed it 😅</p>}</div>)}
         </div>
       )}
+
+      {st.phase === 'choosing' && isDrawer && !spec && (
+        <div className="dr-pickscreen">
+          <div className="dr-pcard">
+            <div className="dr-ptop"><small>ROUND {Math.min(st.round, st.rounds)}/{st.rounds}</small><div className={'dr-ptimer' + (left <= 5 ? ' low' : '')}>{left}</div></div>
+            <h3>Choose a word to draw</h3>
+            {(choices || ['…', '…', '…']).map((w, i) => <button key={i} className="dr-choice" disabled={!choices} onClick={() => pick(i)}><em>{i + 1}</em><span>{w}</span></button>)}
+            {!ownOpen
+              ? <button className="dr-own" disabled={!choices} onClick={() => setOwnOpen(true)}>✏️ Write your own word</button>
+              : (<div className="dr-ownbox">
+                  <input className="inp" autoFocus maxLength={20} value={ownWord} placeholder="e.g. Goa trip" onChange={(e) => setOwnWord(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') pickOwn(); }} />
+                  <button className="primary sm" onClick={pickOwn}>Use</button>
+                </div>)}
+            <small className="dr-pnote">{ownOpen ? "Own words don't count for the leaderboard" : `Auto-picks in ${left}s`}</small>
+          </div>
+        </div>)}
 
       {canDraw && (
         <div className="dr-tools">
@@ -462,15 +474,46 @@ export default function Draw({ onBack, sound, onSound, initialCode, watchCode }:
           onChange={(e) => setText(e.target.value)} />
         <button className="primary sm" type="submit">Send</button>
       </form>
-      <div className="dr-react">{REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}
+      <div className="dr-react">
+        {!lobby && <><button className={'dr-vb' + (comms.voiceOn ? (comms.muted ? ' off' : ' live') : '')} onClick={() => { if (comms.voiceOn) comms.toggleMute(); else comms.startVoice(true); }}>🎙</button>
+        <button className={'dr-vb' + (comms.voiceOn ? ' live2' : '')} onClick={() => setVoiceSheet(true)}>🔊{comms.voiceSeats.filter((x) => x !== seat).length > 0 && <b className="badge g">{comms.voiceSeats.filter((x) => x !== seat).length}</b>}</button></>}
+        {REACT.map((e) => <button key={e} onClick={() => react(e)}>{e}</button>)}
         {!lobby && <button className="dr-lv" onClick={() => { if (window.confirm('Leave this game? The others will keep playing.')) leave(true); }}>🚪 Leave</button>}
       </div></>}
       {spec && <button className="dr-leave" onClick={() => leave(true)}>✕ Stop watching</button>}
 
+      {voiceSheet && !spec && (
+        <div className="modal vsheet-bg" onClick={() => setVoiceSheet(false)}>
+          <div className="vsheet" onClick={(e) => e.stopPropagation()}>
+            <div className="vgrab" />
+            <div className="vhead"><b>🔊 Voice</b><button onClick={() => setVoiceSheet(false)}>✕</button></div>
+            {!comms.voiceOn ? (<>
+              <p className="vsub">Join voice to talk and listen to your friends.</p>
+              <button className="primary sm" onClick={() => comms.startVoice(true)}>🎙 Join with mic</button>
+              <button className="ghost" onClick={() => comms.startVoice(false)}>🎧 Join to listen only</button>
+            </>) : (<>
+              <div className="vmic"><span>🎙 My mic</span><button className={'vsw' + (comms.muted ? '' : ' on')} onClick={comms.toggleMute}><i /></button></div>
+              <div className="vlbl">Players in voice</div>
+              <div className="vrow all"><span className="vname"><b>Everyone</b></span><button className={'vsw' + (comms.allMuted ? '' : ' on')} onClick={() => comms.muteAll(!comms.allMuted)}><i /></button></div>
+              {comms.voiceSeats.filter((x) => x !== seat).length === 0 && <div className="vsub">No one else has joined voice yet.</div>}
+              {comms.voiceSeats.filter((x) => x !== seat).map((c) => {
+                const off = comms.allMuted || comms.mutedSeats.includes(c);
+                return (
+                  <div key={c} className={'vrow' + (comms.speaking.includes(c) ? ' speak' : '')}>
+                    <div className="pav" style={{ ['--c' as any]: AV[c % 8] }}>{(nm(c)[0] || '?').toUpperCase()}</div>
+                    <span className="vname"><b>{nm(c)}</b>{comms.speaking.includes(c) && <em>speaking…</em>}</span>
+                    <button className={'vsw spk' + (off ? '' : ' on')} onClick={() => comms.toggleSeatMute(c)}>{off ? '🔇' : '🔊'}</button>
+                  </div>);
+              })}
+              <button className="ghost" onClick={() => { comms.stopVoice(); setVoiceSheet(false); }}>Leave voice</button>
+            </>)}
+          </div>
+        </div>
+      )}
       {inviteOpen && <InviteSheet game="draw" code={code} onClose={() => setInviteOpen(false)} />}
       {help && <Help onClose={() => setHelp(false)} />}
       <button className="dr-snd" onClick={onSound}>{sound ? '🔊' : '🔇'}</button>
-      {toast && <div className="toast">{toast}</div>}
+      {(toast || comms.voiceError) && <div className="toast">{toast || comms.voiceError}</div>}
       <a className="dr-fa" href={FIRE_ARENA_URL} style={{ display: 'none' }}>Fire Arena</a>
     </div>
   );
