@@ -1,6 +1,6 @@
 // Add a new game here and it shows up on the hub automatically.
 export interface GameDef {
-  id: 'chess' | 'ludo' | 'carrom' | 'draw';
+  id: 'chess' | 'ludo' | 'carrom' | 'draw' | 'stackball';
   title: string;
   tagline: string;
   icon: string;
@@ -18,4 +18,6 @@ export const GAMES: GameDef[] = [
     from: '#2a1808', to: '#d99a2b', chips: ['🤖 Computer', '👥 Friend (room code)'] },
   { id: 'draw', title: 'Draw & Guess', tagline: 'One draws, everyone guesses the word. Fast, funny, 2–8 players.', icon: '🎨',
     from: '#2a1040', to: '#ec407a', chips: ['👥 2–8 players', '😂 Emoji'] },
+  { id: 'stackball', title: 'Stack Ball 3D', tagline: 'Smash through rotating 3D helix platforms and avoid the dark traps!', icon: '🔥',
+    from: '#1a0b2e', to: '#ff512f', chips: ['⚡ Arcade 3D', '🏆 Endless Levels'] },
 ];
