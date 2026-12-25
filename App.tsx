@@ -10,6 +10,8 @@ import Ludo from './Ludo';
 import Carrom from './Carrom';
 import Draw from './Draw';
 import Hub from './Hub';
+import StackBall from './StackBall';
+
 import {
   Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, rematch, saveName, saveRoom, savedRoom, sendMove, supabase,
 } from './online';
@@ -29,7 +31,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const ludoParam = (new URLSearchParams(location.search).get('ludo') || '').toUpperCase().slice(0, 5);
   const chessParam = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
-  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom' | 'draw'>(() => {
+  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom' | 'draw' | 'stackball'>(() => {
     try {
       if (ludoParam || localStorage.getItem('ag_lroom')) return 'ludo';
       if (chessParam || localStorage.getItem('ag_room')) return 'chess';
@@ -423,6 +425,11 @@ export default function App() {
   if (view === 'ludo') {
     return <Ludo key={ludoKey} quality={quality} onQuality={() => setQuality(quality === 'low' ? 'medium' : quality === 'medium' ? 'high' : 'low')} onBack={() => { setLudoCode(''); setLudoWatch(''); setView('hub'); }} initialCode={ludoCode || undefined} watchCode={ludoWatch || undefined} sound={sound} onSound={() => setSoundState(!sound)} />;
   }
+
+    if (view === 'stackball') {
+    return <StackBall onBack={() => setView('hub')} />;
+  }
+
 
   if (screen === 'menu') {
     return (
