@@ -1,6 +1,6 @@
 // Add a new game here and it shows up on the hub automatically.
 export interface GameDef {
-  id: 'chess' | 'ludo' | 'carrom' | 'draw' | 'stackball';
+  id: 'chess' | 'ludo' | 'carrom' | 'draw' | 'stack' | 'jigsaw';
   title: string;
   tagline: string;
   icon: string;
@@ -18,6 +18,8 @@ export const GAMES: GameDef[] = [
     from: '#2a1808', to: '#d99a2b', chips: ['🤖 Computer', '👥 Friend (room code)'] },
   { id: 'draw', title: 'Draw & Guess', tagline: 'One draws, everyone guesses the word. Fast, funny, 2–8 players.', icon: '🎨',
     from: '#2a1040', to: '#ec407a', chips: ['👥 2–8 players', '😂 Emoji'] },
-  { id: 'stackball', title: 'Stack Ball 3D', tagline: 'Smash through rotating 3D helix platforms and avoid the dark traps!', icon: '🔥',
-    from: '#1a0b2e', to: '#ff512f', chips: ['⚡ Arcade 3D', '🏆 Endless Levels'] },
+  { id: 'stack', title: 'Stack Ball', tagline: 'Smash through the helix tower. Dodge the dark wedges, chain combos, collect gems.', icon: '🔴',
+    from: '#0f1f4a', to: '#ff4d8d', chips: ['🎮 Solo', '💎 Gems & skins'] },
+  { id: 'jigsaw', title: '3D Jigsaw Master', tagline: 'Real 3D puzzle pieces, endless levels, coins, hints and beautiful tables.', icon: '🧩',
+    from: '#2a1408', to: '#f2a93b', chips: ['🎮 Solo', '🪙 Coins & rewards'] },
 ];
