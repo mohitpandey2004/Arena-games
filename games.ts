@@ -1,6 +1,6 @@
 // Add a new game here and it shows up on the hub automatically.
 export interface GameDef {
-  id: 'chess' | 'ludo' | 'carrom' | 'draw' | 'stack' | 'jigsaw';
+  id: 'chess' | 'ludo' | 'carrom' | 'draw' | 'stack' | 'jigsaw' | 'prism';
   title: string;
   tagline: string;
   icon: string;
@@ -22,4 +22,6 @@ export const GAMES: GameDef[] = [
     from: '#0f1f4a', to: '#ff4d8d', chips: ['🎮 Solo', '💎 Gems & skins'] },
   { id: 'jigsaw', title: '3D Jigsaw Master', tagline: 'Real 3D puzzle pieces, endless levels, coins, hints and beautiful tables.', icon: '🧩',
     from: '#2a1408', to: '#f2a93b', chips: ['🎮 Solo', '🪙 Coins & rewards'] },
+  { id: 'prism', title: 'Prism Cascade 3D', tagline: 'Match glowing gems in 3D. Unlimited levels, special gems, frost, crates and daily rewards.', icon: '💎',
+    from: '#1b0f3d', to: '#ff6ad5', chips: ['🎮 Solo', '♾ Unlimited levels'] },
 ];

@@ -11,6 +11,7 @@ import Carrom from './Carrom';
 import Draw from './Draw';
 import StackBall from './StackBall';
 import JigsawMaster from './JigsawMaster';
+import PrismCascade from './PrismCascade';
 import Hub from './Hub';
 import {
   Room, RMove, createRoom, fetchRoom, finishGame, getName, joinRoom, rematch, saveName, saveRoom, savedRoom, sendMove, supabase,
@@ -31,7 +32,7 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const ludoParam = (new URLSearchParams(location.search).get('ludo') || '').toUpperCase().slice(0, 5);
   const chessParam = (new URLSearchParams(location.search).get('room') || '').toUpperCase().slice(0, 5);
-  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom' | 'draw' | 'stack' | 'jigsaw'>(() => {
+  const [view, setView] = useState<'hub' | 'chess' | 'ludo' | 'carrom' | 'draw' | 'stack' | 'jigsaw' | 'prism'>(() => {
     try {
       if (ludoParam || localStorage.getItem('ag_lroom')) return 'ludo';
       if (chessParam || localStorage.getItem('ag_room')) return 'chess';
@@ -416,6 +417,7 @@ export default function App() {
 
   if (view === 'stack') return <StackBall onBack={() => setView('hub')} />;
   if (view === 'jigsaw') return <JigsawMaster onBack={() => setView('hub')} />;
+  if (view === 'prism') return <PrismCascade onBack={() => setView('hub')} />;
 
   if (view === 'draw') {
     return <Draw key={drawKey} initialCode={drawCode || undefined} watchCode={drawWatch || undefined} onBack={() => { setDrawCode(''); setDrawWatch(''); setView('hub'); }} sound={sound} onSound={() => setSoundState(!sound)} />;
